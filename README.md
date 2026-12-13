@@ -528,6 +528,10 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
+### 2.5.1
+
+- Fixed: a server saved with host and login swapped (for example host "admin", login "100.64.0.2") showed "Connecting to 100.64.0.2@admin" and failed with Host not found. Cyber Mouse now detects the swap and connects to the IP with the right login; "user@host" typed into the host field is also understood.
+
 ### 2.5.0
 
 - **Encrypted backup** (Settings › General): export and import the full configuration, passwords and key passphrases included, encrypted with a passphrase (AES-256). On a Mac with Touch ID, export and import also ask for your fingerprint.

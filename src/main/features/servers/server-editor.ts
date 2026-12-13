@@ -1,6 +1,7 @@
 // Saving a server from the form: validation, storage fields, credentials (encrypted), duplication.
 import crypto from 'node:crypto'
 import type { PublicServer, ServerDraft, StoredServer } from '@shared/servers/types'
+import { fixSwappedAddress } from '../../../shared/servers/address'
 import { S3_PRESETS, storageFields, type StorageFields } from '../../../shared/servers/server-type'
 import type { AppContext } from '../../core/app-context'
 import { encryptSecret } from '../../core/secrets'
@@ -84,8 +85,9 @@ export class ServerEditor {
 
   /** The address and the login the form must give. */
   private identity(draft: ServerDraft, storage: StorageFields | null): { host: string; user: string | undefined } {
-    const host = storage ? storage.host : draft.host?.trim()
-    const user = draft.user?.trim()
+    const { host, user } = storage
+      ? { host: storage.host, user: draft.user?.trim() }
+      : fixSwappedAddress(draft.host ?? '', draft.user)
     if (!host || (!user && !needsNoLogin(storage, user)))
       throw new Error(this.ctx.t(storage ? 'err.url_user_required' : 'err.host_user_required'))
     if (!storage) checkPort(draft)

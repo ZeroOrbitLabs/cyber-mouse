@@ -1,4 +1,5 @@
 // Every server the user can open: the local configuration and the workspace extension's (teams, vaults).
+import { fixSwappedAddress } from '@shared/servers/address'
 import type { PublicServer, StoredServer } from '@shared/servers/types'
 import type { ConfigState } from './config-state'
 import type { WorkspaceExtension } from './extension'
@@ -51,8 +52,10 @@ export function publicServer(s: StoredServer): PublicServer {
     StoredServer,
     (typeof PUBLIC_FIELDS)[number]
   >
+  const fixed = !s.type || s.type === 'ssh' ? fixSwappedAddress(s.host ?? '', s.user) : null
   return {
     ...fields,
+    ...(fixed ? { host: fixed.host, user: fixed.user } : {}),
     hasPass: !!s.pass || !!s.hasPass,
     hasToken: !!s.token,
     hasProxyPass: !!s.proxyPass,

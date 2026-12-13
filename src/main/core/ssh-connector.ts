@@ -2,6 +2,7 @@
 // memory, and the host key trusted on first use.
 import fs from 'node:fs'
 import { Client, utils as sshUtils } from 'ssh2'
+import { fixSwappedAddress } from '@shared/servers/address'
 import type { StoredServer } from '@shared/servers/types'
 import type { SshClient } from './connections'
 import type { ConnectionAuth, ConnectOptions, WorkspaceExtension } from './extension'
@@ -170,10 +171,11 @@ export class SshConnector {
         prompts.map(() => (server.authMode === 'key' ? '' : (auth?.password ?? decryptSecret(server.pass) ?? ''))),
       ),
     )
+    const address = fixSwappedAddress(server.host ?? '', server.user)
     client.connect({
-      host: server.host,
+      host: address.host,
       port: server.port,
-      username: server.user,
+      username: address.user,
       password: this.password(server, auth),
       privateKey,
       passphrase,

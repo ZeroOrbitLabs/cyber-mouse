@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.5.1",
+    "date": "2026-12-13",
+    "notes": [
+      "Fixed: a server saved with host and login swapped (for example host \"admin\", login \"100.64.0.2\") showed \"Connecting to 100.64.0.2@admin\" and failed with Host not found. Cyber Mouse now detects the swap and connects to the IP with the right login; \"user@host\" typed into the host field is also understood."
+    ]
+  },
+  {
     "version": "2.5.0",
     "date": "2026-12-13",
     "notes": [
