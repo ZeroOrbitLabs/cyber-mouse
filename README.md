@@ -528,6 +528,14 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
+### 2.5.0
+
+- **Encrypted backup** (Settings › General): export and import the full configuration, passwords and key passphrases included, encrypted with a passphrase (AES-256). On a Mac with Touch ID, export and import also ask for your fingerprint.
+- **Touch ID app lock** (Settings › General): require your fingerprint to unlock Cyber Mouse at launch.
+- **Eight new terminal themes** with full ANSI palettes: Catppuccin, Gruvbox, Tokyo Night, One Dark, Ayu, Synthwave, Matrix and Paper.
+- Fixed: a remembered key passphrase could be cleared by unlocking without ticking Remember; the checkbox now starts ticked and unlocking never deletes a remembered passphrase.
+- Fixed: repeated macOS Keychain password prompts are reduced to one read per secret per launch; tools/macos-stable-sign.sh makes Always Allow stick on your Mac.
+
 ### 2.4.0
 
 - **SSH and SFTP are separate sections**: a server tab switches between its SFTP files and a full-height SSH terminal, and each server in the sidebar has explicit SFTP and SSH buttons.

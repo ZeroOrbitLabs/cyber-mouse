@@ -19,6 +19,14 @@ export const THEMES: Record<ThemeId, readonly [string, string]> = {
   nord: ['#88c0d0', '#81a1c1'],
   solarized: ['#268bd2', '#2aa198'],
   mono: ['#f5f5f5', '#8a8a8a'],
+  catppuccin: ['#cba6f7', '#89b4fa'],
+  gruvbox: ['#fabd2f', '#fe8019'],
+  tokyonight: ['#7aa2f7', '#bb9af7'],
+  onedark: ['#61afef', '#c678dd'],
+  ayu: ['#ffb454', '#39bae6'],
+  synthwave: ['#ff7edb', '#36f9f6'],
+  matrix: ['#00ff41', '#008f11'],
+  paper: ['#b58900', '#268bd2'],
 }
 
 export const THEME_IDS = Object.keys(THEMES) as ThemeId[]
@@ -40,19 +48,39 @@ export function onSystemSchemeChange(callback: () => void): void {
   darkScheme.addEventListener('change', callback)
 }
 
-/** The colors of the terminal, read from the theme's CSS variables. */
-export function terminalColors(): {
-  background: string
-  foreground: string
-  cursor: string
-  selectionBackground: string
-} {
+/** The colors of the terminal, read from the theme's CSS variables.
+ * Themes may define a full ANSI palette (--term-black, --term-red, …,
+ * --term-bright-white); when a variable is absent the xterm default is kept. */
+export function terminalColors(): Record<string, string> {
   const style = getComputedStyle(document.documentElement)
   const read = (name: string) => style.getPropertyValue(name).trim()
-  return {
+  const colors: Record<string, string> = {
     background: read('--term-bg'),
     foreground: read('--term-fg'),
     cursor: read('--accent'),
     selectionBackground: read('--sel'),
   }
+  const ansi = [
+    'black',
+    'red',
+    'green',
+    'yellow',
+    'blue',
+    'magenta',
+    'cyan',
+    'white',
+    'brightBlack',
+    'brightRed',
+    'brightGreen',
+    'brightYellow',
+    'brightBlue',
+    'brightMagenta',
+    'brightCyan',
+    'brightWhite',
+  ]
+  for (const name of ansi) {
+    const value = read('--term-' + name.replace(/[A-Z]/g, c => '-' + c.toLowerCase()))
+    if (value) colors[name] = value
+  }
+  return colors
 }

@@ -62,3 +62,32 @@ GitHub web editor:
 and add `dist/SHA256SUMS.txt` to both the `upload-artifact` paths and the
 `gh release upload` line. Until then, checksums are generated and uploaded
 manually per release with the commands above.
+
+## Stable signing identity in CI (makes Keychain "Always Allow" stick)
+
+Ad-hoc signed builds are identified by their binary hash, and recent macOS
+does not persist Keychain "Always Allow" for them. A stable self-signed
+code-signing certificate fixes that without an Apple Developer ID
+(Gatekeeper still warns on first launch; the checksum remains the trust
+anchor). The identity already exists as repository secrets
+`CYBER_MOUSE_SIGN_P12` (base64 .p12, CN "Cyber Mouse Signing") and
+`CYBER_MOUSE_SIGN_PASSWORD`. To use it, add these steps to the workflow via
+the GitHub web editor, before the build step:
+
+```yaml
+      - name: Import stable signing identity
+        env:
+          SIGN_P12: ${{ secrets.CYBER_MOUSE_SIGN_P12 }}
+          SIGN_PASSWORD: ${{ secrets.CYBER_MOUSE_SIGN_PASSWORD }}
+        run: |
+          echo "$SIGN_P12" | base64 --decode > /tmp/identity.p12
+          security create-keychain -p ci build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci build.keychain
+          security import /tmp/identity.p12 -k build.keychain -P "$SIGN_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci build.keychain
+          echo "CYBER_MOUSE_SIGN_IDENTITY=Cyber Mouse Signing" >> "$GITHUB_ENV"
+```
+
+Until then, releases stay ad-hoc signed and
+`tools/macos-stable-sign.sh` re-signs the installed app locally.

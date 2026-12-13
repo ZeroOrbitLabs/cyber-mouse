@@ -1,8 +1,13 @@
 <script setup lang="ts">
 // Language, theme, the folder of the configuration (not in the Mac App Store edition) and the notifications of the
 // long tasks.
+import { ref } from 'vue'
 import { LANGS, t } from '../../../i18n'
 import { api } from '../../../services/api'
+import { toast, toastError } from '../../../ui/toast'
+import { useQuickActions } from '../../actions/actions-store'
+import { useSavedPaths } from '../../explorer/saved-paths-store'
+import { useServers } from '../../servers/servers-store'
 import IconField from '../../../ui/settings/IconField.vue'
 import SettingCheck from '../../../ui/settings/SettingCheck.vue'
 import SettingField from '../../../ui/settings/SettingField.vue'
@@ -17,6 +22,37 @@ async function browse(): Promise<void> {
 }
 /** the Mac App Store edition keeps its configuration in its container */
 const configPathShown = !__MAS__
+
+const backupPassphrase = ref('')
+const backupBusy = ref(false)
+async function exportBackup(): Promise<void> {
+  backupBusy.value = true
+  try {
+    const result = await api.invoke('backup:export-encrypted', backupPassphrase.value)
+    if (result) toast(t('backup.exported'), false, 6000)
+  } catch (error) {
+    toastError(error)
+  } finally {
+    backupBusy.value = false
+  }
+}
+async function importBackup(): Promise<void> {
+  backupBusy.value = true
+  try {
+    const result = await api.invoke('backup:import-encrypted', backupPassphrase.value)
+    if (!result) return
+    const servers = useServers()
+    servers.servers = result.servers
+    servers.groups = result.groups
+    useQuickActions().actions = result.actions
+    useSavedPaths().paths = result.paths
+    toast(t('config.imported', { ...result.added, skipped: result.skipped }), false, 8000)
+  } catch (error) {
+    toastError(error)
+  } finally {
+    backupBusy.value = false
+  }
+}
 </script>
 
 <template>
@@ -43,4 +79,35 @@ const configPathShown = !__MAS__
     </IconField>
   </SettingField>
   <SettingCheck v-model="draft.notifyLongTasks" :title="t('notify.setting')" :help="t('notify.setting_help')" />
+  <SettingCheck
+    v-model="draft.biometricLock"
+    :title="t('settings.biometric_lock')"
+    :help="t('settings.biometric_lock_help')"
+  />
+  <SettingField :title="t('backup.title')" :help="t('backup.help')">
+    <IconField icon="lock">
+      <input
+        v-model="backupPassphrase"
+        type="password"
+        :placeholder="t('backup.passphrase')"
+        autocomplete="new-password"
+      />
+    </IconField>
+    <div class="backup-actions">
+      <button type="button" class="se-trail" :disabled="backupBusy" @click="exportBackup">
+        {{ t('backup.export') }}
+      </button>
+      <button type="button" class="se-trail" :disabled="backupBusy" @click="importBackup">
+        {{ t('backup.import') }}
+      </button>
+    </div>
+  </SettingField>
 </template>
+
+<style scoped>
+.backup-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+</style>

@@ -18,8 +18,9 @@ and extra colour themes (below).
   deletes the file and clears the session map.
 - `src/shared/ipc/contract.ts`, `src/shared/ipc/channels.ts`: channel added.
 - `src/renderer/src/features/servers/credentials.ts`: unlock dialog gains a
-  "Remember in the system keychain" checkbox (unticked by default; tick it to
-  persist, otherwise the passphrase stays session-only, as upstream).
+  "Remember in the system keychain" checkbox (ticked by default since
+  2.5.0; unlocking never deletes a remembered passphrase — forgetting is
+  the explicit button below).
 - `src/renderer/src/features/ssh-keys/keys-state.ts`, `KeysPanel.vue`:
   "Forget remembered passphrases" button in the SSH keys panel.
 - `src/shared/i18n/locales/en.json`: two strings (other locales fall back).
@@ -52,6 +53,27 @@ and extra colour themes (below).
   5s keepalives tolerating 6 misses, 30s handshake timeout. Applies to new
   connections. Compression helps text/listings, not compressed files.
 - Colour themes (2.4.0): rose, peach, ocean, nord, solarized, mono added.
+- Terminal themes (2.5.0): catppuccin, gruvbox, tokyonight, onedark, ayu,
+  synthwave, matrix, paper, each with a full ANSI palette
+  (--term-black … --term-bright-white, read by terminalColors()).
+- Encrypted backup (2.5.0, Settings > General): full configuration incl.
+  decrypted secrets and key passphrases, AES-256-GCM under a scrypt-derived
+  passphrase key (`encrypted-backup.ts`); import merges and re-encrypts
+  secrets into this machine's keychain. Touch ID gates export/import and
+  the optional app lock (`src/main/core/biometric.ts`); Touch ID is an
+  authentication prompt only — it cannot encrypt a portable file, so the
+  passphrase is the encryption secret. No Touch ID = never locked out.
+- Keychain prompts (2.5.0): safeStorage results are cached per session and
+  remembered passphrases are one encrypted blob (v2, legacy migrated), so
+  each secret touches the Keychain at most once per launch. A failed
+  Keychain read never overwrites stored passphrases. Root cause of
+  "Always Allow" not sticking: ad-hoc signing (no Developer ID) — recent
+  macOS does not persist the grant for a hash-identified app.
+  `build/afterPack.js` signs with `CYBER_MOUSE_SIGN_IDENTITY` when set
+  (stable self-signed identity in CI secrets CYBER_MOUSE_SIGN_P12 /
+  CYBER_MOUSE_SIGN_PASSWORD; workflow snippet in
+  docs/release-verification.md), else ad-hoc. `tools/macos-stable-sign.sh`
+  re-signs the installed app on the owner's Mac so Always Allow sticks.
 - Host key confirmation (2.4.0): first connect shows the SHA-256 fingerprint
   and asks before trusting/saving; changed keys are refused. Agent forwarding
   stays off by default (per-server opt-in only, as upstream).

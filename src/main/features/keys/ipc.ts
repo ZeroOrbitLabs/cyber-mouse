@@ -108,8 +108,10 @@ function registerServerKeys(ctx: AppContext, store: KeyStore, passphrases: Passp
     const keyId = server.key || 'cloud:' + server.id
     ctx.ssh.passphrases.set(keyId, passphrase)
     try {
+      // unticking only means "do not save this one": a remembered passphrase
+      // is never deleted by unlocking (that cleared it on every launch);
+      // forgetting is the explicit keys:forget-passphrases action
       if (remember === true) passphrases.save(keyId, passphrase)
-      else passphrases.forget(keyId)
     } catch {
       // remembering is best-effort: a keychain or disk failure must not fail the unlock
     }

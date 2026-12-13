@@ -18,6 +18,14 @@ export type ThemeId =
   | 'nord'
   | 'solarized'
   | 'mono'
+  | 'catppuccin'
+  | 'gruvbox'
+  | 'tokyonight'
+  | 'onedark'
+  | 'ayu'
+  | 'synthwave'
+  | 'matrix'
+  | 'paper'
 
 /** What happens when a server opens: '' follows the general setting, 'none' does nothing. */
 export interface LaunchPreferences {
@@ -55,6 +63,8 @@ export interface Settings {
   notifyLongTasks: boolean
   /** slow-network accelerator: SSH compression, fast ciphers, patient keepalives (next connections) */
   slowNetwork: boolean
+  /** require Touch ID to unlock the app at launch (macOS with Touch ID) */
+  biometricLock: boolean
   serverLaunch: Record<string, LaunchPreferences>
   lastVersion?: string
   installedOn?: string
@@ -86,6 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   termLogDir: '',
   notifyLongTasks: true,
   slowNetwork: false,
+  biometricLock: false,
   serverLaunch: {},
 }
 
@@ -93,7 +104,7 @@ export const MIN_SCROLLBACK = 1000
 export const MAX_SCROLLBACK = 100000
 
 /** Light themes; the others are dark (native dialogs, scroll bars, form controls). */
-export const LIGHT_THEMES: readonly string[] = ['light', 'lavender', 'sand', 'mint', 'rose', 'peach']
+export const LIGHT_THEMES: readonly string[] = ['light', 'lavender', 'sand', 'mint', 'rose', 'peach', 'paper']
 
 /** A tab restored at launch: the server, its terminal, the folders of its explorers. */
 export interface SessionTab {

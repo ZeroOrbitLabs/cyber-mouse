@@ -24,13 +24,20 @@ it('passphrase store', () => {
     assert.equal(store.load().size, 0)
     store.save('/home/user/.ssh/id_test', 'test-only-passphrase')
     assert.equal(fs.statSync(file).mode & 0o777, 0o600)
-    assert(fs.readFileSync(file, 'utf8').includes(Buffer.from('enc:test-only-passphrase').toString('base64')))
+    assert(!fs.readFileSync(file, 'utf8').includes('test-only-passphrase'))
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).v, 2)
     assert.equal(createPassphraseStore(file).load().get('/home/user/.ssh/id_test'), 'test-only-passphrase')
     available = false
     assert.throws(() => store.save('/home/user/.ssh/id_other', 'x'), /keychain_unavailable/)
     available = true
     store.forget('/home/user/.ssh/id_test')
     assert.equal(store.load().size, 0)
+    // legacy per-entry format migrates to the single blob on load
+    fs.writeFileSync(file, JSON.stringify({ '/legacy/key': Buffer.from('enc:legacy-pass').toString('base64') }), {
+      mode: 0o600,
+    })
+    assert.equal(createPassphraseStore(file).load().get('/legacy/key'), 'legacy-pass')
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).v, 2)
     store.save('/home/user/.ssh/id_test', 'test-only-passphrase')
     store.forgetAll()
     assert.equal(fs.existsSync(file), false)

@@ -146,6 +146,13 @@ export interface InvokeContract {
   'config:catalog': () => ConfigCatalog
   'config:export': (selection: Payload) => { path: string; count: number } | null
   'config:import': () => (ConfigCatalog & { added: Record<string, number>; skipped: number }) | null
+  /** encrypted full backup (secrets included), Touch ID-gated on macOS */
+  'backup:export-encrypted': (passphrase: string) => { path: string; count: number } | null
+  'backup:import-encrypted': (
+    passphrase: string,
+  ) => (ConfigCatalog & { added: Record<string, number>; skipped: number }) | null
+  'security:biometric-available': () => boolean
+  'security:unlock': () => boolean
   'import:sources': () => ImportSource[]
   'import:preview': (id: string, options?: Payload) => ImportPreview
   'import:apply': (token: string, indices: number[]) => ImportResult

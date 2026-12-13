@@ -1,6 +1,16 @@
-// macOS : signature ad hoc ("-") du .app avant la création du .dmg.
-// Sans certificat Apple, une app arm64 téléchargée (quarantaine) serait annoncée « endommagée » ;
-// avec la signature ad hoc, macOS propose simplement « Ouvrir quand même ».
+// macOS signing of the .app before the .dmg is made.
+//
+// Preferred: a STABLE signing identity (env CYBER_MOUSE_SIGN_IDENTITY, the
+// name of a code-signing certificate in the build keychain, or the standard
+// electron-builder CSC_LINK/CSC_KEY_PASSWORD pair imported by CI). A stable
+// certificate makes the designated requirement certificate-based, so macOS
+// Keychain "Always Allow" and TCC grants survive updates.
+//
+// Fallback: ad-hoc signature ("-"). Without it, a quarantined arm64 app is
+// reported as "damaged"; with it, macOS offers "Open anyway". But an ad-hoc
+// requirement is the binary hash, so recent macOS does not persist
+// "Always Allow" for the Keychain item and asks again after every update
+// (and, on some versions, every launch).
 const { execFileSync } = require('child_process')
 const path = require('path')
 
@@ -14,5 +24,11 @@ exports.default = async ctx => {
   // ("non-binary files to have identical SHAs"), so sign only the final app.
   if (ctx.appOutDir.endsWith('-temp')) return
   const app = path.join(ctx.appOutDir, `${ctx.packager.appInfo.productFilename}.app`)
-  execFileSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'inherit' })
+  const identity = process.env.CYBER_MOUSE_SIGN_IDENTITY || '-'
+  const args = ['--force', '--deep', '--sign', identity]
+  // A self-signed identity has no trusted timestamp service; asking for a
+  // secure timestamp would fail the build.
+  if (identity !== '-') args.push('--timestamp=none')
+  args.push(app)
+  execFileSync('codesign', args, { stdio: 'inherit' })
 }

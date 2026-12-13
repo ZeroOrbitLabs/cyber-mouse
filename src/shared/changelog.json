@@ -1,5 +1,16 @@
 [
   {
+    "version": "2.5.0",
+    "date": "2026-12-13",
+    "notes": [
+      "**Encrypted backup** (Settings › General): export and import the full configuration, passwords and key passphrases included, encrypted with a passphrase (AES-256). On a Mac with Touch ID, export and import also ask for your fingerprint.",
+      "**Touch ID app lock** (Settings › General): require your fingerprint to unlock Cyber Mouse at launch.",
+      "**Eight new terminal themes** with full ANSI palettes: Catppuccin, Gruvbox, Tokyo Night, One Dark, Ayu, Synthwave, Matrix and Paper.",
+      "Fixed: a remembered key passphrase could be cleared by unlocking without ticking Remember; the checkbox now starts ticked and unlocking never deletes a remembered passphrase.",
+      "Fixed: repeated macOS Keychain password prompts are reduced to one read per secret per launch; tools/macos-stable-sign.sh makes Always Allow stick on your Mac."
+    ]
+  },
+  {
     "version": "2.4.0",
     "date": "2026-12-13",
     "notes": [

@@ -52,7 +52,7 @@ async function askPassphrase(server: PublicServer): Promise<boolean> {
       t('keys.unlock'),
       [
         { name: 'passphrase', type: 'password', label: t('keys.passphrase_unlock') },
-        { name: 'remember', type: 'checkbox', label: t('keys.remember_passphrase'), value: false },
+        { name: 'remember', type: 'checkbox', label: t('keys.remember_passphrase'), value: true },
       ],
       t('btn.connect'),
     )
