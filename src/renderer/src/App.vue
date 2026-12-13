@@ -7,27 +7,29 @@ import ToastHost from './ui/ToastHost.vue'
 import AppSidebar from './layout/AppSidebar.vue'
 import EmptyState from './layout/EmptyState.vue'
 import { headerButtons } from './layout/header-buttons'
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { t } from './i18n'
 import { api } from './services/api'
 import { useSettings } from './features/settings/settings-store'
 import { useTabs } from './features/tabs/tabs-store'
 import WorkspaceTabs from './features/tabs/WorkspaceTabs.vue'
+import { createAppLock } from './features/security/app-lock'
 
 const tabs = useTabs()
 const settingsStore = useSettings()
-const locked = ref(false)
+const lock = createAppLock(() => api.invoke('security:unlock'))
+const lockState = reactive(lock.state)
 const plaintextConfig = ref(false)
 
 async function unlock(): Promise<void> {
-  if (await api.invoke('security:unlock')) locked.value = false
+  await lock.attempt()
 }
 onMounted(async () => {
   if (!settingsStore.loaded) await settingsStore.load()
   const storage = await api.invoke('security:storage-status').catch(() => null)
   plaintextConfig.value = !!storage && !storage.keychain
   if (settingsStore.settings.biometricLock && (await api.invoke('security:biometric-available'))) {
-    locked.value = true
+    lockState.locked = true
     void unlock()
   }
 })
@@ -59,10 +61,12 @@ onMounted(async () => {
   <ContextMenu />
   <DialogHost />
   <ToastHost />
-  <div v-if="locked" class="app-lock">
+  <div v-if="lockState.locked" class="app-lock">
     <div class="app-lock-card">
       <h2>{{ t('lock.title') }}</h2>
-      <button type="button" @click="unlock">{{ t('lock.unlock') }}</button>
+      <p v-if="lockState.unlocking">{{ t('lock.unlocking') }}</p>
+      <p v-else-if="lockState.failed" role="alert">{{ t('lock.failed') }}</p>
+      <button type="button" :disabled="lockState.unlocking" @click="unlock">{{ t('lock.unlock') }}</button>
     </div>
   </div>
 </template>
@@ -86,7 +90,8 @@ onMounted(async () => {
   z-index: 10000;
   display: grid;
   place-items: center;
-  background: var(--bg);
+  background: var(--bg, #16171d);
+  color: var(--text, #f5f5f5);
 }
 .app-lock-card {
   text-align: center;
@@ -95,8 +100,8 @@ onMounted(async () => {
   padding: 10px 22px;
   border: 0;
   border-radius: 10px;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--accent, #6c5ce7);
+  color: var(--on-accent, #fff);
   cursor: pointer;
   font-size: 15px;
 }

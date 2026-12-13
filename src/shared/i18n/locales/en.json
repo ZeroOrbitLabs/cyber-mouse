@@ -1652,7 +1652,7 @@
   "theme.matrix": "Matrix",
   "theme.paper": "Paper",
   "lock.title": "Cyber Mouse is locked",
-  "lock.unlock": "Unlock with Touch ID",
+  "lock.unlock": "Unlock",
   "lock.touch_id_reason": "unlock Cyber Mouse",
   "settings.biometric_lock": "Require Touch ID to unlock",
   "settings.biometric_lock_help": "Ask for your fingerprint when Cyber Mouse starts (Mac with Touch ID).",
@@ -1682,5 +1682,7 @@
   "hostkey.title": "Trust this server?",
   "hostkey.detail": "First connection to {host}.\n\nHost key fingerprint:\n{fingerprint}\n\nCompare it with the fingerprint shown by your server provider or `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server. Trust it only if it matches.",
   "hostkey.trust": "Trust and connect",
-  "hostkey.refused": "Connection cancelled: the host key was not trusted."
+  "hostkey.refused": "Connection cancelled: the host key was not trusted.",
+  "lock.unlocking": "Unlocking…",
+  "lock.failed": "Unlock failed. Try again."
 }

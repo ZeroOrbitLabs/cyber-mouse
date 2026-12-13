@@ -1669,7 +1669,7 @@
   "theme.matrix": "Matrix",
   "theme.paper": "Paper",
   "lock.title": "Cyber Mouse is locked",
-  "lock.unlock": "Unlock with Touch ID",
+  "lock.unlock": "Unlock",
   "lock.touch_id_reason": "unlock Cyber Mouse",
   "settings.biometric_lock": "Require Touch ID to unlock",
   "settings.biometric_lock_help": "Ask for your fingerprint when Cyber Mouse starts (Mac with Touch ID).",
@@ -1699,5 +1699,7 @@
   "security.plaintext_banner": "No OS keychain is available, so the configuration is stored unsealed on this computer. Secrets cannot be saved until a keychain is available.",
   "term.clipboard_title": "Terminal clipboard request",
   "term.clipboard_write": "The server wants to write to your clipboard. Allow it?",
-  "term.clipboard_allow": "Allow clipboard write"
+  "term.clipboard_allow": "Allow clipboard write",
+  "lock.unlocking": "Unlocking…",
+  "lock.failed": "Unlock failed. Try again."
 }

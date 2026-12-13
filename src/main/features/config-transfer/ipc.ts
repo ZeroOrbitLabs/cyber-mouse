@@ -6,7 +6,7 @@ import path from 'node:path'
 import { dialog, ipcMain } from 'electron'
 import type { ServerDraft } from '@shared/servers/types'
 import type { AppContext } from '../../core/app-context'
-import { biometricAvailable, biometricUnlock, deviceOwnerUnlock } from '../../core/biometric'
+import { biometricAvailable, deviceOwnerUnlock } from '../../core/biometric'
 import { keychainAvailable } from '../../core/secrets'
 import { audit } from '../../core/audit-log'
 import { handle } from '../../core/ipc'
@@ -209,6 +209,6 @@ export function registerConfigTransfer(ctx: AppContext): void {
     keychain: keychainAvailable(),
     customFolder: !!ctx.settings.current.configPath.trim(),
   }))
-  handle('security:unlock', () => biometricUnlock(ctx.t('lock.touch_id_reason')))
+  handle('security:unlock', () => deviceOwnerUnlock(ctx.t('lock.touch_id_reason')))
   registerClientImport(ctx)
 }
