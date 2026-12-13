@@ -13,8 +13,12 @@
 // (and, on some versions, every launch).
 const { execFileSync } = require('child_process')
 const path = require('path')
+const { applyFuses } = require('./fuses')
 
 exports.default = async ctx => {
+  // fuses first (every platform, every universal slice): flipping changes the
+  // binary, so it must happen before signing
+  await applyFuses(ctx)
   if (ctx.electronPlatformName !== 'darwin') return
   // Release builds pass a real Developer ID identity (dist:mac:signed): electron-builder signs and notarizes them.
   if (ctx.packager.platformSpecificBuildOptions?.identity) return

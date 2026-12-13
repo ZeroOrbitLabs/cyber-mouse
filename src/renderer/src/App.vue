@@ -17,12 +17,15 @@ import WorkspaceTabs from './features/tabs/WorkspaceTabs.vue'
 const tabs = useTabs()
 const settingsStore = useSettings()
 const locked = ref(false)
+const plaintextConfig = ref(false)
 
 async function unlock(): Promise<void> {
   if (await api.invoke('security:unlock')) locked.value = false
 }
 onMounted(async () => {
   if (!settingsStore.loaded) await settingsStore.load()
+  const storage = await api.invoke('security:storage-status').catch(() => null)
+  plaintextConfig.value = !!storage && !storage.keychain
   if (settingsStore.settings.biometricLock && (await api.invoke('security:biometric-available'))) {
     locked.value = true
     void unlock()
@@ -31,6 +34,7 @@ onMounted(async () => {
 </script>
 
 <template>
+  <div v-if="plaintextConfig" class="plaintext-banner" role="alert">{{ t('security.plaintext_banner') }}</div>
   <AppSidebar />
   <main>
     <div class="workspace-menu">
@@ -64,6 +68,18 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.plaintext-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  padding: 8px 14px;
+  background: #8a5a00;
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
 .app-lock {
   position: fixed;
   inset: 0;

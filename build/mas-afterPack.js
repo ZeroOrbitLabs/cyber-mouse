@@ -5,6 +5,7 @@
 const { execFileSync } = require('child_process')
 const fs = require('fs')
 const path = require('path')
+const { applyFuses } = require('./fuses')
 
 const REMOVED_KEYS = [
   'NSCameraUsageDescription',
@@ -27,6 +28,7 @@ function infoPlists(dir) {
 }
 
 exports.default = async ctx => {
+  await applyFuses(ctx)
   const app = path.join(ctx.appOutDir, `${ctx.packager.appInfo.productFilename}.app`)
   for (const plist of infoPlists(app)) {
     const keys = execFileSync('plutil', ['-convert', 'json', '-o', '-', plist]).toString()

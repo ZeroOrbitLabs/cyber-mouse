@@ -27,11 +27,15 @@ export interface SshClient extends CommandClient {
   on(event: string, listener: (...args: unknown[]) => void): unknown
   once(event: string, listener: (...args: unknown[]) => void): unknown
   connectMs?: number
+  /** terminal shell channel on another connection's SSH client: closing it must not end the client */
+  sharedClient?: boolean
   [member: string]: unknown
 }
 
 export interface ShellStream {
   write(data: string): void
+  end?(): void
+  close?(): void
   setWindow(rows: number, cols: number, height: number, width: number): void
   on(event: string, listener: (...args: unknown[]) => void): unknown
 }
@@ -50,6 +54,8 @@ export interface Connection {
   local?: LocalDisk
   server?: StoredServer
   connectMs?: number
+  /** terminal shell channel on another connection's SSH client: closing it must not end the client */
+  sharedClient?: boolean
   /** temporary folders of files opened in an external editor */
   tmp: string[]
   // what the operations panels learnt about this server, kept while it is connected
@@ -123,6 +129,19 @@ export class ConnectionRegistry {
   findOpen(serverId: string): string | undefined {
     for (const [id, connection] of this.items) if (connection.server?.id === serverId && connection.sftp) return id
     return undefined
+  }
+
+  /** A live SSH client for this server (SFTP connection preferred), so a
+   * terminal can open a shell channel instead of a fresh handshake. */
+  findClient(serverId: string): { client: SshClient; server: StoredServer } | undefined {
+    let fallback: { client: SshClient; server: StoredServer } | undefined
+    for (const connection of this.items.values()) {
+      if (connection.server?.id !== serverId || !connection.client) continue
+      const found = { client: connection.client, server: connection.server }
+      if (connection.sftp) return found
+      fallback ??= found
+    }
+    return fallback
   }
 
   /** Forgets a connection: removes its temporary files and tells the window. */

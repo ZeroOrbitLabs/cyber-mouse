@@ -26,6 +26,15 @@ export function registerFiles(ctx: AppContext, onServerOpened: (serverId: string
   handle('conn:close', connId => {
     const connection = ctx.connections.get(connId)
     if (!connection) return
+    // a terminal on a shared client closes only its shell channel
+    if (connection.sharedClient) {
+      try {
+        connection.stream?.end?.()
+      } catch {
+        // already ended
+      }
+      return ctx.connections.drop(connId)
+    }
     // an SSH connection is forgotten once its client closes
     if (connection.client) return connection.client.end()
     try {

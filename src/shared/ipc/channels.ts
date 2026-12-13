@@ -43,6 +43,7 @@ export const INVOKE_CHANNELS = [
   'backup:import-encrypted',
   'security:biometric-available',
   'security:unlock',
+  'security:storage-status',
   'import:sources',
   'import:preview',
   'import:apply',

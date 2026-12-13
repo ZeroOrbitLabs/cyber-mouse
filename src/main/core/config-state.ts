@@ -16,7 +16,7 @@ export interface ConfigLocation {
   isCustom(): boolean
   /** fails when the custom folder is not reachable */
   check(): void
-  /** sealing for the local configuration; a shared custom folder stays plain so other machines can read it */
+  /** sealing for the configuration, local or custom/shared folder alike */
   codec?: CodecSource
 }
 

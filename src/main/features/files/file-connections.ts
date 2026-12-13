@@ -7,6 +7,7 @@ import type { StoredServer } from '@shared/servers/types'
 import { isShell } from '../../../shared/servers/server-type'
 import type { AppContext } from '../../core/app-context'
 import type { FileAccess, SshClient } from '../../core/connections'
+import { safeOpenExternal } from '../../core/open-external'
 import { decryptSecret, encryptSecret, keychainAvailable } from '../../core/secrets'
 import { call } from '../../core/shell'
 import { local } from '../storage/local-storage'
@@ -81,7 +82,7 @@ export class FileConnections {
       token: decryptSecret(server.token),
       proxyPass: decryptSecret(server.proxyPass),
       onDeviceCode: (code: DeviceCode) => this.showDeviceCode(code),
-      openUrl: (url: string) => shell.openExternal(url),
+      openUrl: (url: string) => safeOpenExternal(shell, url),
       onRefreshToken: (token: string) => this.saveRefreshToken(serverId, token),
     })) as unknown as FileAccess
     const id = crypto.randomUUID()
@@ -101,7 +102,7 @@ export class FileConnections {
   private showDeviceCode({ userCode, url }: DeviceCode): void {
     const { t, window } = this.ctx
     clipboard.writeText(userCode)
-    shell.openExternal(url).catch(() => {})
+    safeOpenExternal(shell, url).catch(() => {})
     window
       .showMessageBox({
         type: 'info',

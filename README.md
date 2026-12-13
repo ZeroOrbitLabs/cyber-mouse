@@ -528,6 +528,12 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
+### 2.5.2
+
+- **Encrypted backup is now a standard age file** (`backup.age`, opens with the age CLI): generated multi-word passphrase, size padding, neutral filename, legacy AES backups still import. Imported backups can no longer silently change host-key pins, enable agent forwarding, or add proxy/jump routing — dangerous differences are shown for confirmation and ignored. On a Mac without Touch ID, backup export/import asks for the account password instead.
+- **Security hardening**: Electron fuses (no RunAsNode, no Node options/inspect, asar integrity), terminal OSC 52 clipboard reads blocked and writes confirmed, external links http/https only, SFTP download traversal/symlink-escape refused, configuration sealed even in a shared/cloud folder, a persistent banner when no OS keychain is available, a local audit log, Ed25519-signed update checksums verified in-app, and server/bastion hardening templates in docs/server-hardening.md.
+- Fixed: a stale SSH_AUTH_SOCK no longer kills connections with "Failed to connect to agent"; the agent and forwarding are skipped and key/password auth continues.
+
 ### 2.5.1
 
 - Fixed: a server saved with host and login swapped (for example host "admin", login "100.64.0.2") showed "Connecting to 100.64.0.2@admin" and failed with Host not found. Cyber Mouse now detects the swap and connects to the IP with the right login; "user@host" typed into the host field is also understood.

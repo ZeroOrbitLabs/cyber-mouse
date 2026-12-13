@@ -6,11 +6,14 @@ import path from 'node:path'
 import { dialog, ipcMain } from 'electron'
 import type { ServerDraft } from '@shared/servers/types'
 import type { AppContext } from '../../core/app-context'
-import { biometricAvailable, biometricUnlock } from '../../core/biometric'
+import { biometricAvailable, biometricUnlock, deviceOwnerUnlock } from '../../core/biometric'
+import { keychainAvailable } from '../../core/secrets'
+import { audit } from '../../core/audit-log'
 import { handle } from '../../core/ipc'
 import { decryptOrEmpty, encryptSecret } from '../../core/secrets'
 import { createPassphraseStore } from '../keys/passphrase-store'
 import { decryptBackup, encryptBackup } from './encrypted-backup'
+import { guardImportedServers, validateBackupPayload } from './backup-import-guard'
 import * as importMain from '../import/import-main'
 import { ServerEditor } from '../servers/server-editor'
 import * as configTransfer from './config-transfer'
@@ -71,10 +74,10 @@ async function importConfiguration(ctx: AppContext) {
 
 const SECRET_FIELDS = ['pass', 'token', 'proxyPass'] as const
 
-/** Touch ID gate for backup actions; a machine without Touch ID is not blocked. */
+/** Device-owner gate for backup actions: Touch ID, or the macOS account
+ * password when there is no Touch ID — never unauthenticated on macOS. */
 async function requireBiometric(ctx: AppContext): Promise<void> {
-  if (biometricAvailable() && !(await biometricUnlock(ctx.t('backup.touch_id_reason'))))
-    throw new Error(ctx.t('backup.touch_id_failed'))
+  if (!(await deviceOwnerUnlock(ctx.t('backup.touch_id_reason')))) throw new Error(ctx.t('backup.touch_id_failed'))
 }
 
 async function exportEncryptedBackup(ctx: AppContext, passphrase: string) {
@@ -83,7 +86,7 @@ async function exportEncryptedBackup(ctx: AppContext, passphrase: string) {
   await requireBiometric(ctx)
   const data = configTransfer.portable(configData(ctx)) as unknown as Record<string, Record<string, unknown>[]>
   // the encrypted backup is the full backup: secrets travel decrypted inside
-  // the AES-256-GCM envelope, never in clear outside it
+  // the age envelope, never in clear outside it
   const servers = (config.servers as unknown as Record<string, unknown>[]).map(server => ({
     ...server,
     ...Object.fromEntries(
@@ -96,13 +99,15 @@ async function exportEncryptedBackup(ctx: AppContext, passphrase: string) {
   const payload = { ...data, servers, keyPassphrases }
   const count = configTransfer.TYPES.reduce((n: number, key: string) => n + (data[key]?.length ?? 0), 0)
   if (!count) throw new Error(t('config.empty'))
-  const text = encryptBackup(payload, passphrase)
+  const bytes = await encryptBackup(payload, passphrase)
   const r = await window.showSaveDialog({
-    defaultPath: path.join(app.getPath('downloads'), 'cyber-mouse-backup.json'),
-    filters: [{ name: 'Cyber Mouse encrypted backup', extensions: ['json'] }],
+    // neutral name: no host, date or count leaks through the filename
+    defaultPath: path.join(app.getPath('downloads'), 'backup.age'),
+    filters: [{ name: 'age encrypted backup', extensions: ['age'] }],
   })
   if (r.canceled || !r.filePath) return null
-  fs.writeFileSync(r.filePath, text, { mode: 0o600 })
+  fs.writeFileSync(r.filePath, bytes, { mode: 0o600 })
+  audit('backup.exported', { count })
   return { path: r.filePath, count }
 }
 
@@ -132,21 +137,38 @@ async function importEncryptedBackup(ctx: AppContext, passphrase: string) {
   await requireBiometric(ctx)
   const r = await window.showOpenDialog({
     properties: ['openFile'],
-    filters: [{ name: 'Cyber Mouse encrypted backup', extensions: ['json'] }],
+    filters: [{ name: 'Encrypted backup (age, or legacy)', extensions: ['age', 'json'] }],
   })
   const file = r.filePaths[0]
   if (r.canceled || !file) return null
   if (fs.statSync(file).size > 32 * 1024 * 1024) throw new Error('Backup file exceeds 32 MB')
-  const payload = decryptBackup(fs.readFileSync(file, 'utf8'), passphrase) as Record<string, unknown>
+  const raw = fs.readFileSync(file)
+  const payload = validateBackupPayload(await decryptBackup(raw, passphrase))
+  const legacy = raw.toString('utf8').trimStart().startsWith('{')
   const bundle = Object.fromEntries(
     configTransfer.TYPES.map(kind => [kind, Array.isArray(payload[kind]) ? payload[kind] : []]),
   ) as unknown as configTransfer.Bundle
   settings.checkConfigRoot(t('config.unavailable'))
   config.assertPathsReadable()
+  // trust/routing fields are stripped; dangerous differences need explicit confirmation
+  const warnings = guardImportedServers(bundle, config.servers as unknown as Record<string, unknown>[])
+  if (legacy) warnings.unshift('Legacy AES backup format — re-export as age after importing')
+  if (warnings.length) {
+    const { response } = await window.showMessageBox({
+      type: 'warning',
+      buttons: [t('backup.import_anyway'), t('btn.cancel')],
+      defaultId: 1,
+      cancelId: 1,
+      message: t('backup.dangerous_diffs'),
+      detail: warnings.slice(0, 30).join('\n'),
+    })
+    if (response !== 0) return null
+  }
   const result = configTransfer.merge(configData(ctx), bundle)
   const { groups, servers, actions, paths } = result.data as unknown as ReturnType<typeof configData>
   restoreSecrets(ctx, bundle, servers as unknown as Record<string, unknown>[])
   config.replaceAll({ groups, servers, actions, savedPaths: paths })
+  audit('backup.imported', { added: result.added, skipped: result.skipped, warnings: warnings.length })
   restoreKeyPassphrases(ctx, payload.keyPassphrases)
   return { ...catalog(ctx), added: result.added, skipped: result.skipped }
 }
@@ -183,6 +205,10 @@ export function registerConfigTransfer(ctx: AppContext): void {
   handle('backup:export-encrypted', passphrase => exportEncryptedBackup(ctx, passphrase))
   handle('backup:import-encrypted', passphrase => importEncryptedBackup(ctx, passphrase))
   handle('security:biometric-available', () => biometricAvailable())
+  handle('security:storage-status', () => ({
+    keychain: keychainAvailable(),
+    customFolder: !!ctx.settings.current.configPath.trim(),
+  }))
   handle('security:unlock', () => biometricUnlock(ctx.t('lock.touch_id_reason')))
   registerClientImport(ctx)
 }

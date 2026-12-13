@@ -14,6 +14,22 @@ export const KEY_PASSPHRASE_REQUIRED = 'KEY_PASSPHRASE_REQUIRED'
 export const UNSUPPORTED_KEY_TYPE = /Unsupported (?:OpenSSH )?(?:private |public )?key type/i
 
 const READY_TIMEOUT = 15000
+
+/** The agent socket path when it exists and is a socket, else undefined. */
+export function usableAgentSocket(sock: string | undefined): string | undefined {
+  if (!sock) return undefined
+  try {
+    const st = fs.lstatSync(sock)
+    if (!st.isSocket()) return undefined
+    // another local user's planted socket must not receive agent requests
+    if (typeof process.getuid === 'function' && st.uid !== process.getuid()) return undefined
+    const parent = fs.statSync(sock.slice(0, sock.lastIndexOf('/')) || '/')
+    if (parent.mode & 0o022) return undefined
+    return sock
+  } catch {
+    return undefined
+  }
+}
 const KEEPALIVE = 15000
 
 /**
@@ -90,10 +106,15 @@ export class SshConnector {
 
   constructor(private readonly deps: ConnectorDeps) {}
 
-  /** The SSH agent of this computer (none in the sandboxed edition). */
+  /** The SSH agent of this computer (none in the sandboxed edition).
+   * A stale SSH_AUTH_SOCK (common when launched from Finder) must not kill the
+   * connection: ssh2 fails the whole connect with "Failed to connect to
+   * agent", so a missing/invalid socket means no agent and no forwarding,
+   * and private-key/password auth continues. */
   agent(auth: ConnectionAuth | null | undefined): string | undefined {
     if (auth || this.deps.isMas) return undefined
-    return process.env.SSH_AUTH_SOCK || (this.deps.isWin ? '\\\\.\\pipe\\openssh-ssh-agent' : undefined)
+    if (this.deps.isWin) return process.env.SSH_AUTH_SOCK || '\\\\.\\pipe\\openssh-ssh-agent'
+    return usableAgentSocket(process.env.SSH_AUTH_SOCK)
   }
 
   password(server: StoredServer, auth: ConnectionAuth | null | undefined): string | undefined {

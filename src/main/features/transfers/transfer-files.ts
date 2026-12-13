@@ -7,6 +7,7 @@ import type { ConflictAction } from '@shared/transfers/types'
 import type { FileAccess } from '../../core/connections'
 import type { EndpointRef } from '../files/file-connections'
 import type { Job, PlanItem } from './transfer-job'
+import { assertNotSymlink, safeEntryName } from '../../core/safe-path'
 import { diskSide, sftpSide, type Side, type SideInfo } from './transfer-sides'
 import type { Transfers } from './transfers'
 
@@ -126,7 +127,7 @@ export class TransferEngine {
     const next = new Set([...ancestors, canonical])
     plan.push({ source, target, directory: true })
     for (const name of await src.list(source))
-      await this.scan(run, src.join(source, name), dst.join(target, name), next)
+      await this.scan(run, src.join(source, name), dst.join(target, safeEntryName(name)), next)
   }
 
   private async runItem(run: Run, item: PlanItem): Promise<void> {
@@ -134,6 +135,7 @@ export class TransferEngine {
     // synchronization: what was deleted locally goes on the server too
     if (item.op === 'delete') await dst.remove(item.target)
     else if (item.directory) {
+      if (dst === diskSide) await assertNotSymlink(item.target)
       if ((await dst.info(item.target)) === null) created.add(item.target)
       await dst.mkdir(item.target)
     } else {
@@ -188,6 +190,7 @@ export class TransferEngine {
   }
 
   private async copy({ job, src, dst }: Run, item: PlanItem, offset: number): Promise<void> {
+    if (dst === diskSide) await assertNotSymlink(item.target)
     item.started = true
     job.name = src.name(item.source)
     job.done = finishedBytes(job) + offset

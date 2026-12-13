@@ -31,6 +31,8 @@ it('update versions', async () => {
       name: 'CyberMouse-1.3.0-mac-arm64.dmg',
       url: 'https://github.com/c6w67s9zjr-star/cyber-mouse/releases/download/v1.3.0/CyberMouse-1.3.0-mac-arm64.dmg',
       digest: 'abc123',
+      sumsUrl: undefined,
+      sigUrl: undefined,
     },
   )
   assert.equal(selectUpdateAsset({ assets: [] }, 'darwin', 'arm64', '1.3.0'), undefined)

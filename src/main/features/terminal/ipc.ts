@@ -14,16 +14,21 @@ interface ShellRequest {
   cwd?: string
 }
 
-async function openShell(ctx: AppContext, logs: TerminalLogs, { id, serverId, cols, rows, cwd }: ShellRequest) {
+export async function openShell(ctx: AppContext, logs: TerminalLogs, { id, serverId, cols, rows, cwd }: ShellRequest) {
   const { connections, extension, window } = ctx
   const ticket = extension.beginConnection?.(serverId)
   let client: SshClient | undefined
+  let shared = false
   try {
     const server = await ctx.servers.resolve(serverId)
-    client = await ctx.ssh.connect(server, { ticket })
+    // reuse the live SSH connection (e.g. the SFTP one): a shell channel on
+    // it, no fresh handshake; only connect anew when none is live
+    const existing = connections.findClient(serverId)
+    shared = !!existing
+    client = existing?.client ?? (await ctx.ssh.connect(server, { ticket }))
     const stream = await call<ShellStream>(client, 'shell', { term: 'xterm-256color', cols, rows })
     const opened = client
-    connections.add(id, { client: opened, stream, server })
+    connections.add(id, { client: opened, stream, server, sharedClient: shared })
     if (ctx.settings.logsTerminalsOf(serverId)) startLog(logs, id, server)
     stream.on('data', data => {
       const text = String(data)
@@ -32,12 +37,14 @@ async function openShell(ctx: AppContext, logs: TerminalLogs, { id, serverId, co
     })
     stream.on('close', () => {
       logs.stop(id)
-      opened.end()
+      // a shared client belongs to the SFTP connection: only this pane goes
+      if (shared) connections.drop(id)
+      else opened.end()
     })
     opened.on('close', () => connections.drop(id))
     if (cwd) stream.write(`${cdCommand(cwd)}\n`)
   } catch (error) {
-    client?.end()
+    if (!shared) client?.end()
     throw error
   } finally {
     extension.endConnection?.(ticket)

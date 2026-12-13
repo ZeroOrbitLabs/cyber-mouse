@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Language, theme, the folder of the configuration (not in the Mac App Store edition) and the notifications of the
 // long tasks.
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { LANGS, t } from '../../../i18n'
 import { api } from '../../../services/api'
 import { toast, toastError } from '../../../ui/toast'
@@ -25,6 +25,49 @@ const configPathShown = !__MAS__
 
 const backupPassphrase = ref('')
 const backupBusy = ref(false)
+/** Six pronounceable words from a 3072-word space (~69 bits), generated locally. */
+function generatePassphrase(): void {
+  const onset = [
+    'b',
+    'd',
+    'f',
+    'g',
+    'k',
+    'l',
+    'm',
+    'n',
+    'p',
+    'r',
+    's',
+    't',
+    'v',
+    'z',
+    'ch',
+    'sh',
+    'th',
+    'br',
+    'cr',
+    'dr',
+    'fl',
+    'gr',
+    'pl',
+    'tr',
+  ]
+  const vowel = ['a', 'e', 'i', 'o', 'u', 'ai', 'ei', 'ou']
+  const coda = ['b', 'd', 'f', 'g', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'v', 'z', 'nd', 'st']
+  const pick = (list: string[]) => {
+    const limit = Math.floor(0x100000000 / list.length) * list.length
+    let value = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0
+    while (value >= limit) value = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0
+    return list[value % list.length] ?? ''
+  }
+  backupPassphrase.value = Array.from({ length: 6 }, () => pick(onset) + pick(vowel) + pick(coda)).join('-')
+}
+onMounted(generatePassphrase)
+async function copyPassphrase(): Promise<void> {
+  await navigator.clipboard.writeText(backupPassphrase.value)
+  toast(t('backup.copied'), false, 6000)
+}
 async function exportBackup(): Promise<void> {
   backupBusy.value = true
   try {
@@ -86,12 +129,7 @@ async function importBackup(): Promise<void> {
   />
   <SettingField :title="t('backup.title')" :help="t('backup.help')">
     <IconField icon="lock">
-      <input
-        v-model="backupPassphrase"
-        type="password"
-        :placeholder="t('backup.passphrase')"
-        autocomplete="new-password"
-      />
+      <input v-model="backupPassphrase" type="text" :placeholder="t('backup.passphrase')" autocomplete="new-password" />
     </IconField>
     <div class="backup-actions">
       <button type="button" class="se-trail" :disabled="backupBusy" @click="exportBackup">
@@ -99,6 +137,12 @@ async function importBackup(): Promise<void> {
       </button>
       <button type="button" class="se-trail" :disabled="backupBusy" @click="importBackup">
         {{ t('backup.import') }}
+      </button>
+      <button type="button" class="se-trail" :disabled="backupBusy" @click="generatePassphrase">
+        {{ t('backup.generate') }}
+      </button>
+      <button type="button" class="se-trail" :disabled="backupBusy" @click="copyPassphrase">
+        {{ t('backup.copy') }}
       </button>
     </div>
   </SettingField>

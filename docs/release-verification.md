@@ -91,3 +91,34 @@ the GitHub web editor, before the build step:
 
 Until then, releases stay ad-hoc signed and
 `tools/macos-stable-sign.sh` re-signs the installed app locally.
+
+## Signed SHA256SUMS (Ed25519, from v2.5.2)
+
+`SHA256SUMS.txt` is signed with the maintainer's Ed25519 update key
+(`SHA256SUMS.txt.sig`, base64). The public key is embedded in the app
+(`src/main/features/updates/update-signature.ts`); the in-app manual update
+download verifies the signature and the package hash before opening it, so a
+compromised GitHub account alone cannot swap the package. Maintainers sign
+with:
+
+```sh
+node tools/sign-release.js dist/SHA256SUMS.txt /path/to/update-signing-key.pem
+gh release upload <tag> dist/SHA256SUMS.txt dist/SHA256SUMS.txt.sig --clobber
+```
+
+The private key never lives in the repo. For CI, store its PEM text as the
+repository secret `CYBER_MOUSE_UPDATE_KEY` and add, after the build step
+(before the release upload, and add both files to the upload paths):
+
+```yaml
+      - name: Checksums and signature
+        env:
+          CYBER_MOUSE_UPDATE_KEY: ${{ secrets.CYBER_MOUSE_UPDATE_KEY }}
+        run: |
+          node tools/release-checksums.js --out dist/SHA256SUMS.txt dist/*.dmg dist/*.zip
+          node tools/sign-release.js dist/SHA256SUMS.txt
+```
+
+Until the workflow is edited via the GitHub web editor (the build VM token
+has no `workflow` scope) and the secret is added, checksums and the signature
+are generated and uploaded manually per release.

@@ -56,13 +56,20 @@ and extra colour themes (below).
 - Terminal themes (2.5.0): catppuccin, gruvbox, tokyonight, onedark, ayu,
   synthwave, matrix, paper, each with a full ANSI palette
   (--term-black … --term-bright-white, read by terminalColors()).
-- Encrypted backup (2.5.0, Settings > General): full configuration incl.
-  decrypted secrets and key passphrases, AES-256-GCM under a scrypt-derived
-  passphrase key (`encrypted-backup.ts`); import merges and re-encrypts
-  secrets into this machine's keychain. Touch ID gates export/import and
-  the optional app lock (`src/main/core/biometric.ts`); Touch ID is an
-  authentication prompt only — it cannot encrypt a portable file, so the
-  passphrase is the encryption secret. No Touch ID = never locked out.
+- Encrypted backup (2.5.0, age since 2.5.2, Settings > General): full
+  configuration incl. decrypted secrets and key passphrases, standard age
+  passphrase file (scrypt logN 18, padded to 16 KiB buckets, neutral
+  `backup.age` name; legacy AES-256-GCM backups still import). Import guard
+  strips host-key pins, agent forwarding and proxy/jump routing and shows
+  dangerous diffs for confirmation. Device-owner authentication gates
+  export/import on macOS (Touch ID, else account password); it is an
+  authentication prompt only — the passphrase is the encryption secret.
+- Security hardening (2.5.2): Electron fuses in `build/fuses.js` (RunAsNode,
+  NodeOptions and inspect off, asar integrity + only-load-from-asar), OSC 52
+  clipboard read blocked / write confirmed, openExternal http/https only,
+  SFTP download traversal and symlink escape refused, configuration sealed
+  in custom/shared/cloud folders too, persistent plaintext banner when no
+  keychain. Stale SSH_AUTH_SOCK no longer kills connections.
 - Keychain prompts (2.5.0): safeStorage results are cached per session and
   remembered passphrases are one encrypted blob (v2, legacy migrated), so
   each secret touches the Keychain at most once per launch. A failed

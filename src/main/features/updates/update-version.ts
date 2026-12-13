@@ -82,6 +82,9 @@ export interface UpdateAsset {
   url: string
   /** sha256, '' when the release gives none */
   digest: string
+  /** signed SHA256SUMS of the release (Ed25519), when published */
+  sumsUrl?: string
+  sigUrl?: string
 }
 
 const RELEASE_URL = /^https:\/\/github\.com\/c6w67s9zjr-star\/cyber-mouse\/releases\/download\//
@@ -97,12 +100,25 @@ export function selectUpdateAsset(
   arch: string,
   version: string,
 ): UpdateAsset | undefined {
-  const name = ASSET_NAMES[platform]?.(version, arch)
-  if (!name || !Array.isArray(release.assets)) return undefined
-  const asset = (release.assets as ReleaseAsset[]).find(item => item.name === name)
+  const wanted = ASSET_NAMES[platform]?.(version, arch)
+  if (!wanted || !Array.isArray(release.assets)) return undefined
+  const assets = release.assets as ReleaseAsset[]
+  // macOS releases ship one universal dmg; accept it for either arch
+  const names = platform === 'darwin' ? [wanted, `CyberMouse-${version}-mac-universal.dmg`] : [wanted]
+  const asset = assets.find(item => names.includes(item.name))
   if (!asset || !RELEASE_URL.test(asset.browser_download_url)) return undefined
   const digest = String(asset.digest || '')
-  return { name, url: asset.browser_download_url, digest: digest.startsWith('sha256:') ? digest.slice(7) : '' }
+  const extra = (name: string) => {
+    const found = assets.find(item => item.name === name)
+    return found && RELEASE_URL.test(found.browser_download_url) ? found.browser_download_url : undefined
+  }
+  return {
+    name: asset.name,
+    url: asset.browser_download_url,
+    digest: digest.startsWith('sha256:') ? digest.slice(7) : '',
+    sumsUrl: extra('SHA256SUMS.txt'),
+    sigUrl: extra('SHA256SUMS.txt.sig'),
+  }
 }
 
 export interface OpenPackage {

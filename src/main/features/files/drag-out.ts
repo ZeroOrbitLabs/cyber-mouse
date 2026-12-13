@@ -8,6 +8,7 @@ import type { AppContext } from '../../core/app-context'
 import type { FileAccess } from '../../core/connections'
 import { handle, listen } from '../../core/ipc'
 import * as paths from '../../core/paths'
+import { safeEntryName } from '../../core/safe-path'
 import { call } from '../../core/shell'
 import { readdir, stat } from './sftp'
 
@@ -41,7 +42,7 @@ export class DragCache {
     const cached = this.copies.get(key)
     if (cached && fs.existsSync(cached)) return cached
     this.root ??= fs.mkdtempSync(path.join(os.tmpdir(), 'cyberdog-drag-'))
-    const local = path.join(fs.mkdtempSync(path.join(this.root, 'd-')), posix.basename(remote))
+    const local = path.join(fs.mkdtempSync(path.join(this.root, 'd-')), safeEntryName(posix.basename(remote)))
     await this.download(files, remote, local, budget)
     this.copies.set(key, local)
     return local
@@ -56,7 +57,12 @@ export class DragCache {
     }
     fs.mkdirSync(local, { recursive: true })
     for (const entry of await readdir(files, remote))
-      await this.download(files, posix.join(remote, entry.filename), path.join(local, entry.filename), budget)
+      await this.download(
+        files,
+        posix.join(remote, entry.filename),
+        path.join(local, safeEntryName(entry.filename)),
+        budget,
+      )
   }
 }
 

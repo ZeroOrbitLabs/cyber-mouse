@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Net } from 'electron'
 import type { UpdateAsset } from './update-version'
+import { sumsDigest, verifySumsSignature } from './update-signature'
 
 const TIMEOUT = 30 * 60 * 1000
 
@@ -27,6 +28,24 @@ async function save(body: ReadableStream<Uint8Array>, file: string, total: numbe
   return hash.digest('hex')
 }
 
+/** Signed SHA256SUMS (Ed25519, embedded public key): required when the release
+ * publishes it, so a compromised GitHub account cannot swap the package and
+ * its GitHub digest together. */
+async function verifySignedSums(net: Pick<Net, 'fetch'>, asset: UpdateAsset, digest: string): Promise<void> {
+  const { sumsUrl, sigUrl } = asset
+  // hard fail: a missing signature must never downgrade to GitHub-digest-only
+  if (!sumsUrl || !sigUrl) throw new Error('The update signature files are missing; refusing the package.')
+  const fetchText = async (url: string): Promise<string> => {
+    const r = await net.fetch(url, { signal: AbortSignal.timeout(60000) })
+    if (!r.ok) throw new Error(`GitHub returned HTTP ${r.status}`)
+    return r.text()
+  }
+  const sums = await fetchText(sumsUrl)
+  const sig = await fetchText(sigUrl)
+  if (!verifySumsSignature(sums, sig)) throw new Error('The update signature is invalid.')
+  if (sumsDigest(sums, asset.name) !== digest) throw new Error('The signed update checksum does not match.')
+}
+
 /** the path of the downloaded package */
 export async function downloadAsset(
   net: Pick<Net, 'fetch'>,
@@ -45,6 +64,7 @@ export async function downloadAsset(
     const total = Number(response.headers.get('content-length')) || 0
     const digest = await save(response.body, temporary, total, progress)
     if (asset.digest && digest !== asset.digest) throw new Error('The downloaded update checksum is invalid.')
+    await verifySignedSums(net, asset, digest)
     fs.rmSync(target, { force: true })
     fs.renameSync(temporary, target)
     return target

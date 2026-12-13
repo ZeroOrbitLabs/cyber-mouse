@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import { app, powerMonitor } from 'electron'
 import type { AppContext, Platform } from './core/app-context'
+import { audit, initAuditLog } from './core/audit-log'
 import { createConfigCodec } from './core/config-crypto'
 import { ConfigState } from './core/config-state'
 import { ConnectionRegistry } from './core/connections'
@@ -39,6 +40,7 @@ import { createWorkspaceExtension } from './features/workspace/extension'
 
 export function createContext(platform: Platform): AppContext {
   const userData = app.getPath('userData')
+  initAuditLog(userData)
   const window = new WindowHost()
   const settings = new SettingsStore(userData, platform.isMas)
   const t = translator(() => settings.current.lang)
@@ -50,14 +52,11 @@ export function createContext(platform: Platform): AppContext {
     userData,
     isCustom: () => !!settings.current.configPath.trim(),
     check: () => settings.checkConfigRoot(t('config.unavailable')),
-    // seal only the local configuration: a custom (possibly shared/synced) folder
-    // must stay readable by the other machines that use it; sealed files copied
-    // there can still be opened here, and are rewritten in plain on the next save
-    codec: () => {
-      const codec = localCodec()
-      if (!settings.current.configPath.trim()) return codec
-      return codec ? { seal: (text: string) => text, open: codec.open } : null
-    },
+    // seal everywhere, including a custom/shared/cloud folder: plaintext
+    // secrets must never land in a synced folder. The identity lives in this
+    // machine's keychain, so a shared folder is readable only here; use the
+    // age backup to move configuration between machines.
+    codec: () => localCodec(),
   })
   const servers = new ServerDirectory(config, t)
   const connections = new ConnectionRegistry(window, () => t('err.lost'))
@@ -90,6 +89,11 @@ export function createContext(platform: Platform): AppContext {
             host: `${server.user}@${server.host}:${server.port}`,
             fingerprint: formatFingerprint(fingerprint),
           }),
+        })
+        audit(response === 0 ? 'hostkey.trusted' : 'hostkey.refused', {
+          server: server.name,
+          host: server.host,
+          port: server.port,
         })
         return response === 0
       },

@@ -7,6 +7,7 @@ import { LIGHT_THEMES, type SessionTab, type SettingsPatch } from '@shared/setti
 import type { AppContext } from '../../core/app-context'
 import * as configPath from '../../core/config-path'
 import { handle, listen } from '../../core/ipc'
+import { isWebUrl, safeOpenExternal } from '../../core/open-external'
 import * as sessionState from '../../core/session-state'
 
 export interface SettingsHooks {
@@ -164,8 +165,8 @@ function registerApplication(ctx: AppContext): void {
     } catch {
       throw new Error(t('qa.bad_url'))
     }
-    if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error(t('qa.bad_url'))
-    return shell.openExternal(parsed.href)
+    if (!isWebUrl(parsed.href)) throw new Error(t('qa.bad_url'))
+    return safeOpenExternal(shell, parsed.href)
   })
   // "Show in Finder / Explorer" for a downloaded file
   handle('files:reveal', file => {

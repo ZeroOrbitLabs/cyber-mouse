@@ -10,6 +10,7 @@ import { markRaw, reactive, ref } from 'vue'
 import { t } from '../../i18n'
 import { api } from '../../services/api'
 import { errorText } from '../../ui/errors'
+import { confirmChoice } from '../../ui/dialogs/ask'
 import { toast } from '../../ui/toast'
 import { withCredentials } from '../servers/credentials'
 import { useSettings } from '../settings/settings-store'
@@ -96,6 +97,22 @@ function newTerminal(): Pick<TerminalPane, 'term' | 'fit' | 'search'> {
   const search = new SearchAddon()
   term.loadAddon(fit)
   term.loadAddon(search)
+  // OSC 52: a (possibly hostile) server must never read the clipboard, and
+  // writing it needs explicit confirmation. Returning true consumes it.
+  term.parser.registerOscHandler(52, data => {
+    const payload = data.slice(data.indexOf(';') + 1)
+    if (!payload || payload === '?' || payload.length > 200000) return true
+    let text: string
+    try {
+      text = new TextDecoder().decode(Uint8Array.from(atob(payload), c => c.charCodeAt(0)))
+    } catch {
+      return true
+    }
+    void confirmChoice(t('term.clipboard_title'), t('term.clipboard_write'), t('term.clipboard_allow'), t('btn.cancel'))
+      .then(ok => (ok ? navigator.clipboard.writeText(text) : undefined))
+      .catch(() => {})
+    return true
+  })
   return { term: markRaw(term), fit: markRaw(fit), search: markRaw(search) }
 }
 

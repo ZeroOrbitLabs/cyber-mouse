@@ -8,6 +8,7 @@ import type { App, Dialog, Net, Shell } from 'electron'
 import electronUpdater, { type AppUpdater } from 'electron-updater'
 import type { UpdateState } from '@shared/settings/types'
 import { handle } from '../../core/ipc'
+import { safeOpenExternal } from '../../core/open-external'
 import { downloadAsset } from './update-download'
 import {
   detectInstallSupport,
@@ -227,9 +228,9 @@ class SelfUpdater implements Updater {
       await this.checking
     } catch (error) {
       this.useManual(error)
-      return this.d.shell.openExternal(url)
+      return safeOpenExternal(this.d.shell, url)
     }
-    if (this.mode !== 'install') return this.d.shell.openExternal(url)
+    if (this.mode !== 'install') return safeOpenExternal(this.d.shell, url)
     // silent install, then Cyber Mouse starts again on the new version
     if (this.ready) return install ? this.auto.quitAndInstall(true, true) : undefined
     if (!this.downloading) await this.downloadUpdate(url)
@@ -247,7 +248,7 @@ class SelfUpdater implements Updater {
       await this.auto.downloadUpdate()
     } catch (error) {
       this.useManual(error)
-      await this.d.shell.openExternal(url)
+      await safeOpenExternal(this.d.shell, url)
     }
   }
 
@@ -255,7 +256,7 @@ class SelfUpdater implements Updater {
   private async download(openFallback = true): Promise<void> {
     const { asset, url } = this.offer
     if (!asset) {
-      if (openFallback && url) return this.d.shell.openExternal(url)
+      if (openFallback && url) return safeOpenExternal(this.d.shell, url)
       throw new Error(NO_PACKAGE)
     }
     Object.assign(this, { downloading: true, percent: 0 })

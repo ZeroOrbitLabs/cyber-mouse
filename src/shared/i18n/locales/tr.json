@@ -1671,5 +1671,14 @@
   "hostkey.title": "Trust this server?",
   "hostkey.detail": "First connection to {host}.\n\nHost key fingerprint:\n{fingerprint}\n\nCompare it with the fingerprint shown by your server provider or `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server. Trust it only if it matches.",
   "hostkey.trust": "Trust and connect",
-  "hostkey.refused": "Connection cancelled: the host key was not trusted."
+  "hostkey.refused": "Connection cancelled: the host key was not trusted.",
+  "backup.generate": "Generate",
+  "backup.copy": "Copy passphrase",
+  "backup.copied": "Passphrase copied. Save it somewhere safe.",
+  "backup.dangerous_diffs": "This backup would change trust or routing settings. Those changes are ignored; review the differences before importing:",
+  "backup.import_anyway": "Import with these ignored",
+  "security.plaintext_banner": "No OS keychain is available, so the configuration is stored unsealed on this computer. Secrets cannot be saved until a keychain is available.",
+  "term.clipboard_title": "Terminal clipboard request",
+  "term.clipboard_write": "The server wants to write to your clipboard. Allow it?",
+  "term.clipboard_allow": "Allow clipboard write"
 }

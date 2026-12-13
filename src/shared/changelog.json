@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.5.2",
+    "date": "2026-12-13",
+    "notes": [
+      "**Encrypted backup is now a standard age file** (`backup.age`, opens with the age CLI): generated multi-word passphrase, size padding, neutral filename, legacy AES backups still import. Imported backups can no longer silently change host-key pins, enable agent forwarding, or add proxy/jump routing — dangerous differences are shown for confirmation and ignored. On a Mac without Touch ID, backup export/import asks for the account password instead.",
+      "**Security hardening**: Electron fuses (no RunAsNode, no Node options/inspect, asar integrity), terminal OSC 52 clipboard reads blocked and writes confirmed, external links http/https only, SFTP download traversal/symlink-escape refused, configuration sealed even in a shared/cloud folder, a persistent banner when no OS keychain is available, a local audit log, Ed25519-signed update checksums verified in-app, and server/bastion hardening templates in docs/server-hardening.md.",
+      "Fixed: a stale SSH_AUTH_SOCK no longer kills connections with \"Failed to connect to agent\"; the agent and forwarding are skipped and key/password auth continues."
+    ]
+  },
+  {
     "version": "2.5.1",
     "date": "2026-12-13",
     "notes": [
