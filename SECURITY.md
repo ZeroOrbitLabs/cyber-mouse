@@ -5,7 +5,7 @@ Cyberdog holds SSH credentials and opens sessions on production servers, so secu
 ## Supported versions
 
 Only the latest release gets security fixes. The app offers updates on its own; please check that you are on the
-[latest release](https://github.com/pickywawa/cyberdog/releases/latest) before reporting.
+[latest release](https://github.com/c6w67s9zjr-star/cyber-mouse/releases/latest) before reporting.
 
 ## Reporting a vulnerability
 
@@ -32,12 +32,14 @@ your user account on this computer.
 
 ## Verifying a release
 
-Releases are built by [GitHub Actions](.github/workflows/release.yml) from a tag. macOS builds are signed with an
-Apple Developer ID certificate and notarized; every release ships a `SHA256SUMS.txt` of its files:
+Cyber Mouse releases are built by GitHub Actions from a tag and published on
+[GitHub Releases](https://github.com/c6w67s9zjr-star/cyber-mouse/releases).
+This fork has no Apple Developer ID, so its macOS builds are **unsigned**
+(ad-hoc only) and **not notarized** — unlike upstream Cyberdog. Every
+release from v2.4.0 on ships a `SHA256SUMS.txt` of its files; verify before
+first launch (full notes in [docs/release-verification.md](docs/release-verification.md)):
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # macOS
 sha256sum -c SHA256SUMS.txt --ignore-missing       # Linux
-codesign --verify --deep --strict --verbose=2 /Applications/Cyberdog.app   # macOS signature
-spctl --assess --type execute --verbose /Applications/Cyberdog.app        # macOS notarization
 ```

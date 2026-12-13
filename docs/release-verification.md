@@ -1,0 +1,64 @@
+# Verifying a Cyber Mouse release
+
+Cyber Mouse (this fork) publishes macOS universal builds (arm64 + x64) on
+[GitHub Releases](https://github.com/c6w67s9zjr-star/cyber-mouse/releases).
+Every release from v2.4.0 on ships a `SHA256SUMS.txt` next to the assets.
+
+## Checksums (SHA-256)
+
+Download the asset and `SHA256SUMS.txt` into the same folder, then:
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # macOS
+sha256sum -c SHA256SUMS.txt --ignore-missing       # Linux
+```
+
+Each downloaded file must report `OK`. If a file reports `FAILED`, delete it
+and download again — do not open it. A matching checksum proves the file you
+got is byte-for-byte the file that was published; it does not by itself prove
+who published it, so only download from the releases page above.
+
+Maintainers generate the file with:
+
+```sh
+npm run release:checksums                 # hashes dist/ artifacts -> dist/SHA256SUMS.txt
+node tools/release-checksums.js --verify dist/SHA256SUMS.txt
+```
+
+and upload `SHA256SUMS.txt` with the assets
+(`gh release upload <tag> dist/SHA256SUMS.txt --clobber`).
+
+## Signing notes (read before first launch)
+
+- **This fork has no Apple Developer ID.** The macOS builds are **unsigned**
+  (ad-hoc signature only, `CSC_IDENTITY_AUTO_DISCOVERY=false` in CI) and are
+  **not notarized**. This differs from upstream Cyberdog, whose releases are
+  signed and notarized — see [release-signing.md](release-signing.md) for how
+  that setup works if a Developer ID is ever added here.
+- Because of that, macOS Gatekeeper will warn on first launch. Verify the
+  checksum first (above), then right-click the app and choose **Open**, or
+  remove the quarantine flag yourself:
+  `xattr -dr com.apple.quarantine "/Applications/Cyber Mouse.app"`.
+- `codesign --verify` will only confirm the ad-hoc signature is intact; it
+  cannot tie the build to a named developer. The checksum + the GitHub
+  release page are the trust anchor for this fork.
+- Rebuilding/reinstalling an unsigned build changes the app's code identity,
+  so macOS may ask again for Keychain access after an update, and stored key
+  passphrases may need to be re-entered once (see [FORK.md](../FORK.md)).
+
+## Automating checksums in CI
+
+The release workflow lives only on GitHub (the maintainer token used from the
+build VM has no `workflow` scope, so workflow files cannot be pushed from
+there). To have CI attach checksums automatically, add this step to
+`.github/workflows/build-mac-universal.yml` after the build step, via the
+GitHub web editor:
+
+```yaml
+      - name: Checksums
+        run: node tools/release-checksums.js --out dist/SHA256SUMS.txt dist/*.dmg dist/*.zip
+```
+
+and add `dist/SHA256SUMS.txt` to both the `upload-artifact` paths and the
+`gh release upload` line. Until then, checksums are generated and uploaded
+manually per release with the commands above.

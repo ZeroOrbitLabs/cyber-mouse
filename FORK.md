@@ -57,6 +57,14 @@ and extra colour themes (below).
   stays off by default (per-server opt-in only, as upstream).
 - `test/unit/main/config-crypto.test.ts` (new): seal/open, tamper and
   wrong-place refusal, identity persistence, fail-closed stores.
+- Release checksums/signing notes: `tools/release-checksums.js`
+  (`npm run release:checksums`, `--verify` mode) generates `SHA256SUMS.txt`;
+  `docs/release-verification.md` documents verification and that this fork's
+  macOS builds are unsigned/not notarized (no Apple Developer ID). The CI
+  workflow file cannot be pushed from the build VM (token has no `workflow`
+  scope), so checksums are uploaded manually per release until the snippet
+  in that doc is added via the GitHub web editor. `SECURITY.md` verifying
+  section updated to match.
 
 ## Syncing a new upstream release
 

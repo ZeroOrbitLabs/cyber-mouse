@@ -29,7 +29,8 @@
     "dist:linux": "electron-vite build && electron-builder --linux --publish never",
     "dist:mas": "npm run build:mas && electron-builder --mac mas --universal --publish never --config build/electron-builder.mas.js",
     "dist:mac:signed": "electron-vite build && electron-builder --mac --publish never -c.mac.identity=\"Alexis PICARD (C68LA5KQ8J)\" -c.mac.hardenedRuntime=true -c.mac.gatekeeperAssess=false -c.mac.notarize=true -c.mac.entitlements=build/entitlements.mac.plist -c.mac.entitlementsInherit=build/entitlements.mac.plist",
-    "dist:mac:universal": "electron-vite build && electron-builder --mac --universal --publish never"
+    "dist:mac:universal": "electron-vite build && electron-builder --mac --universal --publish never",
+    "release:checksums": "node tools/release-checksums.js"
   },
   "build": {
     "appId": "online.zero-orbit.cyber-mouse",
