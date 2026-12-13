@@ -6,6 +6,7 @@ import type { AppContext } from '../../core/app-context'
 import type { CommandClient } from '../../core/shell'
 import { handle } from '../../core/ipc'
 import { exec, lastLines, quote, type ExecResult } from '../../core/shell'
+import { invalidateFolder } from './folder-cache'
 
 const MAX_HITS = 40
 const ARCHIVE_TIMEOUT = 600000
@@ -52,6 +53,12 @@ export function registerServerCommands(ctx: AppContext): void {
   const failOnError = (result: ExecResult) => {
     if (result.code !== 0) throw new Error(lastLines(result.out) || `exit ${result.code}`)
   }
+  // archives are written by a shell command, bypassing the file-access wrapper: drop the cached listings of
+  // the folder and everything below it, even on failure (a partial extraction still changed them)
+  const dropListings = (connId: string, dir: string): void => {
+    const files = connections.get(connId)?.sftp
+    if (files) invalidateFolder(files, dir, true)
+  }
   handle('search:find', (connId, base, query, scope) => search(connections.shell(connId).client, base, query, scope))
   handle('sftp:extract', async (connId, file, toFolder) => {
     const { client } = connections.shell(connId)
@@ -60,12 +67,16 @@ export function registerServerCommands(ctx: AppContext): void {
     if (!kind) throw new Error(t('err.archive_unknown'))
     const dir = posix.dirname(file)
     const target = toFolder && !kind.single ? posix.join(dir, archive.folderName(name)) : dir
-    const result = await exec(client, 'sh -s', {
-      input: archive.command(name, file, target, quote) ?? undefined,
-      timeout: ARCHIVE_TIMEOUT,
-    })
-    failOnMissingTool(result)
-    failOnError(result)
+    try {
+      const result = await exec(client, 'sh -s', {
+        input: archive.command(name, file, target, quote) ?? undefined,
+        timeout: ARCHIVE_TIMEOUT,
+      })
+      failOnMissingTool(result)
+      failOnError(result)
+    } finally {
+      dropListings(connId, dir)
+    }
   })
   // eslint-disable-next-line max-params -- the signature of the IPC contract
   handle('sftp:compress', async (connId, dir, names, format, out) => {
@@ -73,12 +84,16 @@ export function registerServerCommands(ctx: AppContext): void {
     const valid = Array.isArray(names) && names.length > 0 && names.every(plainName)
     if (typeof dir !== 'string' || !valid || !plainName(out) || !archive.formats.includes(format))
       throw new Error(t('err.archive_unknown'))
-    const result = await exec(client, 'sh -s', {
-      input: archive.createCommand({ format, dir, names, out }, quote) ?? undefined,
-      timeout: ARCHIVE_TIMEOUT,
-    })
-    failOnMissingTool(result)
-    if (result.code === 17 && /EXISTS/.test(result.out)) throw new Error(t('err.archive_exists', { name: out }))
-    failOnError(result)
+    try {
+      const result = await exec(client, 'sh -s', {
+        input: archive.createCommand({ format, dir, names, out }, quote) ?? undefined,
+        timeout: ARCHIVE_TIMEOUT,
+      })
+      failOnMissingTool(result)
+      if (result.code === 17 && /EXISTS/.test(result.out)) throw new Error(t('err.archive_exists', { name: out }))
+      failOnError(result)
+    } finally {
+      dropListings(connId, dir)
+    }
   })
 }

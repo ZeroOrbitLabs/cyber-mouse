@@ -9,6 +9,7 @@ import type { AppContext } from '../../core/app-context'
 import type { Connection } from '../../core/connections'
 import { handle } from '../../core/ipc'
 import { call } from '../../core/shell'
+import { invalidateParentOf } from './folder-cache'
 
 const WATCH_INTERVAL = 700
 
@@ -33,9 +34,11 @@ function watchCopy(ctx: AppContext, { connId, connection, local, remote }: Edite
     if (current.mtimeMs === previous.mtimeMs || !connection.sftp) return
     try {
       await call(connection.sftp, 'fastPut', local, remote)
+      invalidateParentOf(connection.sftp, remote)
       window.send('toast', t('t.file_sent', { name }))
       window.send('sftp:changed', connId, posix.dirname(remote), name)
     } catch (error) {
+      invalidateParentOf(connection.sftp, remote)
       window.send('toast', t('t.send_failed', { name, error: (error as Error).message }), true)
     }
   })

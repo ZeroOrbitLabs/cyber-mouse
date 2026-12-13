@@ -1,17 +1,27 @@
 // Properties of a selection (sizes, link targets) and permissions applied to a whole folder.
-import { posix } from 'node:path'
 import type { ChmodScope, SelectionInfo } from '@shared/files/types'
 import type { AppContext } from '../../core/app-context'
 import type { FileAccess } from '../../core/connections'
 import { handle } from '../../core/ipc'
 import { call, exec, quote } from '../../core/shell'
+import { invalidateFolder, invalidateParentOf } from './folder-cache'
 import * as permissions from './permissions'
-import { fileType, lstat, readdir, S_IFDIR, S_IFLNK, stat } from './sftp'
+import {
+  BoundedPool,
+  fileType,
+  lstat,
+  mapBounded,
+  readdir,
+  safeChildPath,
+  SFTP_META_PARALLEL,
+  S_IFDIR,
+  S_IFLNK,
+  stat,
+} from './sftp'
 
 /** The walk stops there and reports a partial total. */
 const MAX_ENTRIES = 200000
 const MAX_MS = 30000
-const PARALLEL = 8
 
 class SizeWalk {
   readonly info: SelectionInfo = { size: 0, files: 0, dirs: 0, partial: false, links: {} }
@@ -19,29 +29,30 @@ class SizeWalk {
 
   constructor(private readonly files: FileAccess) {}
 
-  /** The selected items themselves; returns the folders to walk. */
+  /** The selected items themselves, stat'ed in parallel; returns the folders to walk, in selection order. */
   async top(paths: string[]): Promise<string[]> {
-    const folders: string[] = []
-    for (const path of paths) {
+    const folders = await mapBounded(paths, SFTP_META_PARALLEL, async path => {
       const st = await lstat(this.files, path)
       if (fileType(st.mode) === S_IFLNK || st.isSymbolicLink?.()) {
         this.info.links[path] = this.files.readlink
           ? await call<string>(this.files, 'readlink', path).catch(() => '')
           : ''
         this.info.files++
-      } else if (st.isDirectory()) folders.push(path)
-      else this.add(st.size)
-    }
-    return folders
+        return null
+      }
+      if (st.isDirectory()) return path
+      this.add(st.size)
+      return null
+    })
+    return folders.filter((folder): folder is string => folder !== null)
   }
 
-  /** Folders are walked a level at a time, a few at once. */
+  /** Folders are walked a level at a time, readdir pipelined across the level instead of one folder at a time. */
   async walk(folders: string[]): Promise<void> {
     let level = folders
     while (level.length && !this.info.partial) {
       const next: string[] = []
-      for (let i = 0; i < level.length && !this.exhausted(); i += PARALLEL)
-        await Promise.all(level.slice(i, i + PARALLEL).map(dir => this.readLevel(dir, next)))
+      await mapBounded(level, SFTP_META_PARALLEL, dir => this.readLevel(dir, next))
       level = next
     }
   }
@@ -58,12 +69,17 @@ class SizeWalk {
   }
 
   private async readLevel(dir: string, next: string[]): Promise<void> {
+    if (this.exhausted()) return
     try {
       for (const entry of await readdir(this.files, dir)) {
-        if (fileType(entry.attrs.mode) !== S_IFDIR) this.add(entry.attrs.size)
-        else {
+        const child = safeChildPath(dir, entry.filename)
+        if (!child) {
+          this.info.partial = true
+        } else if (fileType(entry.attrs.mode) !== S_IFDIR) {
+          this.add(entry.attrs.size)
+        } else {
           this.info.dirs++
-          next.push(posix.join(dir, entry.filename))
+          next.push(child)
         }
       }
     } catch {
@@ -72,7 +88,7 @@ class SizeWalk {
   }
 }
 
-async function selectionInfo(files: FileAccess, paths: string[]): Promise<SelectionInfo> {
+export async function selectionInfo(files: FileAccess, paths: string[]): Promise<SelectionInfo> {
   const walk = new SizeWalk(files)
   await walk.walk(await walk.top(paths))
   return walk.info
@@ -87,20 +103,30 @@ interface ChmodRequest {
   owner: number | null
 }
 
-async function chmodTree(files: FileAccess, root: string, { mode, scope, owner }: ChmodRequest) {
-  const apply = async (path: string, isDir: boolean) => {
-    if (skips(scope, isDir)) return
-    if (owner != null) await call(files, 'chown', path, owner, (await stat(files, path)).gid)
-    await call(files, 'chmod', path, parseInt(mode, 8))
-  }
+export async function chmodTree(files: FileAccess, root: string, { mode, scope, owner }: ChmodRequest) {
+  // one pool for the whole tree: siblings apply in parallel, the total in flight stays bounded
+  const pool = new BoundedPool(SFTP_META_PARALLEL)
+  const apply = (path: string, isDir: boolean): Promise<void> =>
+    pool.run(async () => {
+      if (skips(scope, isDir)) return
+      if (owner != null) await call(files, 'chown', path, owner, (await stat(files, path)).gid)
+      await call(files, 'chmod', path, parseInt(mode, 8))
+    })
+  // a mode granting the owner read+execute is applied before listing, so an unreadable folder can be
+  // repaired; any other mode is applied after the children, so it cannot lock the walk out of them
+  const repairFirst = ((parseInt(mode, 8) >> 6) & 0o5) === 0o5
   const walk = async (dir: string): Promise<void> => {
-    await apply(dir, true)
-    for (const entry of await readdir(files, dir)) {
-      const type = fileType(entry.attrs.mode)
-      const path = posix.join(dir, entry.filename)
-      if (type === S_IFDIR) await walk(path)
-      else if (type !== S_IFLNK) await apply(path, false)
-    }
+    if (repairFirst) await apply(dir, true)
+    const children = (await pool.run(() => readdir(files, dir))).map(entry => {
+      const child = safeChildPath(dir, entry.filename)
+      if (!child) throw new Error('unsafe entry name in folder listing')
+      return { path: child, type: fileType(entry.attrs.mode) }
+    })
+    await mapBounded(children, SFTP_META_PARALLEL, async child => {
+      if (child.type === S_IFDIR) await walk(child.path)
+      else if (child.type !== S_IFLNK) await apply(child.path, false)
+    })
+    if (!repairFirst) await apply(dir, true)
   }
   await walk(root)
 }
@@ -116,13 +142,18 @@ export function registerSelectionInfo(ctx: AppContext): void {
     if (!permissions.validMode(mode) || !['all', 'files', 'dirs'].includes(scope)) throw new Error(t('err.permissions'))
     if (owner != null && !permissions.validUid(owner)) throw new Error('invalid')
     const files = connections.files(connId)
-    const client = connections.get(connId)?.client
-    if (!client) return chmodTree(files, root, { mode, scope, owner })
-    // over SSH it is one `find`
-    const type = FIND_TYPES[scope]
-    const steps = [`find ${quote(root)} ${type} -exec chmod ${mode} {} +`]
-    if (owner != null) steps.unshift(`find ${quote(root)} ${type} -exec chown ${owner} {} +`)
-    const result = await exec(client, steps.join(' && '), { timeout: 300000 })
-    if (result.code !== 0) throw new Error(result.out.trim().split('\n').slice(-2).join(' ') || `exit ${result.code}`)
+    try {
+      const client = connections.get(connId)?.client
+      if (!client) return await chmodTree(files, root, { mode, scope, owner })
+      // over SSH it is one `find`, which bypasses the file-access wrapper: drop the listings by hand below
+      const type = FIND_TYPES[scope]
+      const steps = [`find ${quote(root)} ${type} -exec chmod ${mode} {} +`]
+      if (owner != null) steps.unshift(`find ${quote(root)} ${type} -exec chown ${owner} {} +`)
+      const result = await exec(client, steps.join(' && '), { timeout: 300000 })
+      if (result.code !== 0) throw new Error(result.out.trim().split('\n').slice(-2).join(' ') || `exit ${result.code}`)
+    } finally {
+      invalidateParentOf(files, root)
+      invalidateFolder(files, root, true)
+    }
   })
 }

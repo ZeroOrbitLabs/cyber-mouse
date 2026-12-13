@@ -64,7 +64,7 @@ and extra colour themes (below).
   dangerous diffs for confirmation. Device-owner authentication gates
   export/import on macOS (Touch ID, else account password); it is an
   authentication prompt only — the passphrase is the encryption secret.
-- Security hardening (2.5.2): Electron fuses in `build/fuses.js` (RunAsNode,
+- Security hardening (2.5.3): Electron fuses in `build/fuses.js` (RunAsNode,
   NodeOptions and inspect off, asar integrity + only-load-from-asar), OSC 52
   clipboard read blocked / write confirmed, openExternal http/https only,
   SFTP download traversal and symlink escape refused, configuration sealed

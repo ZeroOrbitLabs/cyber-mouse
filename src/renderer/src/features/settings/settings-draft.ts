@@ -20,6 +20,7 @@ export type SettingsDraft = Pick<
   | 'termScrollback'
   | 'termLog'
   | 'termLogDir'
+  | 'termPredictiveEcho'
   | 'notifyLongTasks'
   | 'slowNetwork'
   | 'biometricLock'
@@ -43,6 +44,7 @@ export const draftOf = (settings: Settings): SettingsDraft => ({
   termScrollback: settings.termScrollback || DEFAULT_SETTINGS.termScrollback,
   termLog: !!settings.termLog,
   termLogDir: settings.termLogDir || '',
+  termPredictiveEcho: settings.termPredictiveEcho !== false,
   notifyLongTasks: settings.notifyLongTasks !== false,
   slowNetwork: !!settings.slowNetwork,
   biometricLock: !!settings.biometricLock,

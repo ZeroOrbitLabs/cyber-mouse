@@ -16,6 +16,7 @@ import LocalTerminalTab from './LocalTerminalTab.vue'
 import { closeServerTerminals, openServerTerminal, toggleServerTerminal } from './server-terminals'
 import ServerTerminal from './ServerTerminal.vue'
 import {
+  applyPredictiveEcho,
   closeAllTerminals,
   createDock,
   findInTerminal,
@@ -88,4 +89,5 @@ export function registerTerminal(): void {
     () => requestAnimationFrame(repaintTerminals),
   )
   watch(() => useSettings().settings.termScrollback, resizeScrollback)
+  watch(() => useSettings().settings.termPredictiveEcho, applyPredictiveEcho)
 }

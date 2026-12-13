@@ -61,6 +61,15 @@ describe('terminal settings', () => {
     expect(settings.current.serverLaunch.web).toBeUndefined()
   })
 
+  it('predicts the echo in SSH terminals by default, until it is turned off', () => {
+    const settings = store()
+    expect(settings.current.termPredictiveEcho).toBe(true)
+    settings.applyPatch({ termPredictiveEcho: false })
+    expect(settings.current.termPredictiveEcho).toBe(false)
+    settings.applyPatch({ termPredictiveEcho: 'yes' as never })
+    expect(settings.current.termPredictiveEcho).toBe(false)
+  })
+
   it('notifies the end of long tasks by default, until it is turned off', () => {
     const settings = store()
     expect(settings.current.notifyLongTasks).toBe(true)

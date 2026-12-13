@@ -1,19 +1,31 @@
 // The explorer's file operations on a connection: listing, creating, renaming, permissions.
-import { posix } from 'node:path'
 import type { DirectoryListing, FileAttributes, FileEntry, Ownership, SystemUser } from '@shared/files/types'
 import type { AppContext } from '../../core/app-context'
 import type { FileAccess } from '../../core/connections'
 import { handle } from '../../core/ipc'
 import { call, exec } from '../../core/shell'
 import * as sftpNavigation from '../storage/sftp-navigation'
+import { folderCacheFor, invalidateFolder, invalidateParentOf } from './folder-cache'
 import * as permissions from './permissions'
-import { fileType, isDirectory, S_IFDIR, S_IFLNK, stat, type DirEntry } from './sftp'
+import {
+  fileType,
+  isDirectory,
+  mapBounded,
+  readdir,
+  safeChildPath,
+  SFTP_META_PARALLEL,
+  S_IFDIR,
+  S_IFLNK,
+  stat,
+  type DirEntry,
+} from './sftp'
 
 async function entryOf(files: FileAccess, dir: string, item: DirEntry): Promise<FileEntry> {
   const a = item.attrs
   const isLink = fileType(a.mode) === S_IFLNK
-  // a link is shown as a folder when it leads to one
-  const isDir = isLink ? await isDirectory(files, posix.join(dir, item.filename)) : fileType(a.mode) === S_IFDIR
+  const child = safeChildPath(dir, item.filename)
+  // a link is shown as a folder when it leads to one; an entry name that is not a plain name is never followed
+  const isDir = isLink && child ? await isDirectory(files, child) : fileType(a.mode) === S_IFDIR
   const columns = item.longname.split(/\s+/)
   return {
     name: item.filename,
@@ -30,16 +42,16 @@ async function entryOf(files: FileAccess, dir: string, item: DirEntry): Promise<
 }
 
 /** A folder's entries; a path naming a file lists its folder and selects it. */
-async function list(files: FileAccess, dir: string | null, known: boolean): Promise<DirectoryListing> {
+export async function listDirectory(files: FileAccess, dir: string | null, known: boolean): Promise<DirectoryListing> {
   const resolved = await sftpNavigation.resolveDirectory(
     files as unknown as sftpNavigation.Navigable,
     dir ?? '.',
     known,
   )
-  const items = (await call<DirEntry[]>(files, 'readdir', resolved.path)).filter(
-    f => f.filename !== '.' && f.filename !== '..',
+  // symlink targets are stat'ed in parallel, bounded: a folder of thousands of links must not fan out freely
+  const entries = await folderCacheFor(files).load(resolved.path, async () =>
+    mapBounded(await readdir(files, resolved.path), SFTP_META_PARALLEL, item => entryOf(files, resolved.path, item)),
   )
-  const entries = await Promise.all(items.map(item => entryOf(files, resolved.path, item)))
   return { path: resolved.path, entries, selected: resolved.selected ?? undefined }
 }
 
@@ -60,11 +72,25 @@ async function ownership(ctx: AppContext, connId: string, file: string): Promise
 export function registerBrowsing(ctx: AppContext): void {
   const { connections, t } = ctx
   const files = (connId: string) => connections.files(connId)
-  handle('sftp:list', (connId, dir, known) => list(files(connId), dir, !!known))
-  handle('sftp:mkdir', (connId, path) => call(files(connId), 'mkdir', path))
+  handle('sftp:list', (connId, dir, known) => listDirectory(files(connId), dir, !!known))
+  // the mutations below also drop the cached listing here, for a file access that never went through the
+  // wrapper in folder-cache.ts; through the wrapper this is a harmless second drop
+  handle('sftp:mkdir', async (connId, path) => {
+    await call(files(connId), 'mkdir', path)
+    invalidateParentOf(files(connId), path)
+  })
   // flag wx: never overwrite an existing file
-  handle('sftp:touch', (connId, path) => call(files(connId), 'writeFile', path, '', { flag: 'wx' }))
-  handle('sftp:rename', (connId, from, to) => call(files(connId), 'rename', from, to))
+  handle('sftp:touch', async (connId, path) => {
+    await call(files(connId), 'writeFile', path, '', { flag: 'wx' })
+    invalidateParentOf(files(connId), path)
+  })
+  handle('sftp:rename', async (connId, from, to) => {
+    await call(files(connId), 'rename', from, to)
+    for (const path of [from, to]) {
+      invalidateParentOf(files(connId), path)
+      invalidateFolder(files(connId), path, true)
+    }
+  })
   handle('storage:link', (connId, path, seconds) => {
     const access = files(connId)
     if (!access.link) throw new Error('unsupported')
@@ -78,12 +104,15 @@ export function registerBrowsing(ctx: AppContext): void {
       const failure = error as Error & { ownerChanged?: boolean }
       if (failure.ownerChanged) throw new Error(t('perm.partial', { error: failure.message }), { cause: error })
       throw error
+    } finally {
+      invalidateParentOf(files(connId), file)
     }
   })
-  handle('sftp:chmod', (connId, path, value) => {
+  handle('sftp:chmod', async (connId, path, value) => {
     if (typeof value !== 'string' || !/^[0-7]{3,4}$/.test(value) || parseInt(value, 8) > 0o7777)
       throw new Error(t('err.permissions'))
-    return call(files(connId), 'chmod', path, parseInt(value, 8))
+    await call(files(connId), 'chmod', path, parseInt(value, 8))
+    invalidateParentOf(files(connId), path)
   })
   // 'dir', 'file' or null (nothing there): cyberdog:open in an action's output
   handle('files:kind', (connId, path) =>
@@ -92,10 +121,11 @@ export function registerBrowsing(ctx: AppContext): void {
       () => null,
     ),
   )
-  handle('files:symlink', (connId, target, link) => {
+  handle('files:symlink', async (connId, target, link) => {
     const access = files(connId)
     if (!access.symlink) throw new Error('unsupported')
     if (typeof target !== 'string' || !target || typeof link !== 'string' || !link) throw new Error('invalid')
-    return call(access, 'symlink', target, link)
+    await call(access, 'symlink', target, link)
+    invalidateParentOf(access, link)
   })
 }

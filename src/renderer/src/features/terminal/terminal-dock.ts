@@ -17,6 +17,14 @@ import { useSettings } from '../settings/settings-store'
 import { terminalColors } from '../settings/theme'
 import { notifyDone } from '../notifications/notify'
 import { addToHistory, commandOf, InputLine, isPromptLine } from './command-history'
+import { Predictor } from './predictive-echo'
+import {
+  armPredictionTimer,
+  feedPredictionInput,
+  hidePrediction,
+  renderPrediction,
+  stopPredictionTimer,
+} from './predictive-echo-overlay'
 
 export type TerminalKind = 'ssh' | 'local'
 
@@ -27,6 +35,8 @@ export interface TerminalPane {
   id: string
   kind: TerminalKind
   closed: boolean
+  /** its session is up (predictive echo only starts then) */
+  connected: boolean
   /** the shell of a local terminal */
   shell: string
   term: Terminal
@@ -39,6 +49,8 @@ export interface TerminalPane {
   palette: boolean
   /** the line being typed, for the history */
   input: InputLine
+  /** predictive echo of what is typed (SSH panes; see predictive-echo.ts) */
+  predictor: Predictor
 }
 
 export interface TerminalDock {
@@ -82,6 +94,18 @@ const alive = (dock: TerminalDock, pane: TerminalPane, id: string) => dock.panes
 
 /** the lines a terminal keeps for scrolling back and searching (Settings › Terminal) */
 export const scrollbackLines = (): number => useSettings().settings.termScrollback || DEFAULT_SETTINGS.termScrollback
+
+/** predictive echo is on (Settings › Terminal); it is on unless turned off */
+export const predictiveEchoEnabled = (): boolean => useSettings().settings.termPredictiveEcho !== false
+
+/** the setting was saved: turning it off clears every overlay, turning it on starts prediction over */
+export function applyPredictiveEcho(): void {
+  for (const pane of panesById.values()) {
+    if (predictiveEchoEnabled()) pane.predictor.reset()
+    else if (pane.predictor.clear()) hidePrediction(pane)
+    armPredictionTimer(pane)
+  }
+}
 
 function newTerminal(): Pick<TerminalPane, 'term' | 'fit' | 'search'> {
   const term = new Terminal({
@@ -131,6 +155,7 @@ async function startLocal(dock: TerminalDock, pane: TerminalPane): Promise<void>
     const opened = (await api.invoke('lterm:open', id, pane.term.cols, pane.term.rows)) as { shell?: string } | null
     if (!alive(dock, pane, id)) return void api.invoke('conn:close', id)
     pane.shell = opened?.shell ?? ''
+    pane.connected = true
     startedResize(pane)
   } catch (error) {
     if (!alive(dock, pane, id)) return
@@ -146,11 +171,15 @@ async function startSsh(dock: TerminalDock, pane: TerminalPane, server: PublicSe
     const { cols, rows } = pane.term
     await withCredentials(server, () => api.invoke('term:open', id, server.id, cols, rows, dock.folder()))
     if (!alive(dock, pane, id)) return void api.invoke('conn:close', id)
+    pane.connected = true
     startedResize(pane)
     startedListeners.forEach(listener => listener(dock, pane))
     const pending = pendingCommands.get(dock)
     pendingCommands.delete(dock)
-    if (pending) api.send('term:write', id, pending)
+    if (pending) {
+      pane.predictor.clear()
+      api.send('term:write', id, pending)
+    }
   } catch (error) {
     if (!alive(dock, pane, id)) return
     pane.closed = true
@@ -166,6 +195,10 @@ function startPane(dock: TerminalDock, pane: TerminalPane): Promise<void> {
 
 /** a new session in a pane whose session ended */
 function reconnect(dock: TerminalDock, pane: TerminalPane): void {
+  pane.connected = false
+  pane.predictor.reset()
+  hidePrediction(pane)
+  armPredictionTimer(pane)
   panesById.delete(pane.id)
   pane.id = crypto.randomUUID()
   panesById.set(pane.id, pane)
@@ -234,9 +267,14 @@ function typeIn(dock: TerminalDock, pane: TerminalPane, data: string): void {
     if (data === '\r') reconnect(dock, pane)
     return
   }
+  feedPredictionInput(pane, dock.broadcast, predictiveEchoEnabled(), data)
   track(dock, pane, data)
   const targets = dock.broadcast ? dock.panes.filter(other => !other.closed) : [pane]
-  for (const target of targets) api.send('term:write', target.id, data)
+  for (const target of targets) {
+    // a pane the application types into itself probes its next line again (it may end at a password prompt)
+    if (target !== pane && target.predictor.clear()) hidePrediction(target)
+    api.send('term:write', target.id, data)
+  }
 }
 
 /**
@@ -252,13 +290,28 @@ export function openTerminal(
   if (chosen === 'local' && !localTerminalAvailable.value) return void toast(t('lterm.unavailable'), true)
   const id = crypto.randomUUID()
   const pane = reactive({
-    ...{ key: id, id, kind: chosen, closed: false, shell: '', searching: false, findAsked: 0, palette: false },
+    ...{
+      key: id,
+      id,
+      kind: chosen,
+      closed: false,
+      connected: false,
+      shell: '',
+      searching: false,
+      findAsked: 0,
+      palette: false,
+    },
     input: markRaw(new InputLine()),
+    predictor: markRaw(new Predictor()),
     ...newTerminal(),
   }) as TerminalPane
   pane.term.onData(data => typeIn(dock, pane, data))
   docksByPane.set(pane, dock)
-  pane.term.onResize(({ cols, rows }) => api.send('term:resize', pane.id, cols, rows))
+  pane.term.onResize(({ cols, rows }) => {
+    api.send('term:resize', pane.id, cols, rows)
+    renderPrediction(pane)
+  })
+  pane.term.onScroll(() => renderPrediction(pane))
   dock.panes.push(pane)
   panesById.set(pane.id, pane)
   focusTerminal(dock, pane)
@@ -271,6 +324,7 @@ export function runCommand(dock: TerminalDock, command: string): void {
     pendingCommands.set(dock, command)
     return openTerminal(dock)
   }
+  if (pane.predictor.clear()) hidePrediction(pane)
   api.send('term:write', pane.id, command)
   pane.term.focus()
 }
@@ -284,6 +338,8 @@ export function closeTerminalPane(dock: TerminalDock, pane: TerminalPane): void 
   panesById.delete(pane.id)
   api.invoke('conn:close', pane.id).catch(() => {})
   dock.panes.splice(index, 1)
+  stopPredictionTimer(pane)
+  hidePrediction(pane)
   pane.term.dispose()
   if (dock.focused === pane) focusTerminal(dock, dock.panes.at(-1) ?? null)
   if (dock.panes.length < 2) dock.broadcast = false
@@ -304,8 +360,12 @@ export function listenToTerminals(): void {
   api.on('term:data', (id, data) => {
     const pane = panesById.get(id)
     if (!pane) return
+    // reconcile the predicted characters with this echo; the overlay is redrawn (or hidden) once it is drawn
+    pane.predictor.feedOutput(data)
     // the screen is up to date once written: the prompt is looked for after that
     pane.term.write(data, () => {
+      renderPrediction(pane)
+      armPredictionTimer(pane)
       const dock = docksByPane.get(pane)
       if (dock) watchEnd(dock, pane)
     })
@@ -314,6 +374,10 @@ export function listenToTerminals(): void {
     const pane = panesById.get(id)
     if (!pane || pane.closed) return
     pane.closed = true
+    pane.connected = false
+    pane.predictor.clear()
+    hidePrediction(pane)
+    armPredictionTimer(pane)
     pane.term.write('\r\n' + RED(t('term.closed')) + DIM(t('term.reconnect_hint')))
   })
   // the Mac App Store edition has no terminal of this computer

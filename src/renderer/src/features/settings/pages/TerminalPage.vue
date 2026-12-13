@@ -35,6 +35,11 @@ onMounted(async () => {
       </select>
     </IconField>
   </SettingField>
+  <SettingCheck
+    v-model="draft.termPredictiveEcho"
+    :title="t('term.predictive_echo')"
+    :help="t('term.predictive_echo_help')"
+  />
   <SettingCheck v-model="draft.termLog" :title="t('termlog.all')" :help="t('termlog.all_help')" />
   <SettingField v-if="folderShown" :title="t('termlog.folder')" :help="t('termlog.folder_help')">
     <IconField icon="folder">

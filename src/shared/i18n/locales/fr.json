@@ -1560,6 +1560,8 @@
   "term.search_close": "Fermer (Échap)",
   "term.scrollback": "Lignes gardées par chaque terminal",
   "term.scrollback_help": "Pour remonter dans l’historique et y rechercher. Plus de lignes utilisent plus de mémoire.",
+  "term.predictive_echo": "Écho prédictif sur les connexions lentes",
+  "term.predictive_echo_help": "Les caractères tapés s’affichent aussitôt, puis sont vérifiés par rapport à l’écho du serveur. Il reste inactif dans les programmes plein écran et s’arrête de lui-même quand le serveur répond autrement.",
   "termlog.title": "Journal du terminal",
   "termlog.open": "Journal de ce terminal",
   "termlog.enable_ask": "Les terminaux de {server} ne sont pas journalisés. Enregistrer tout ce qu’ils affichent dans un fichier sur cet ordinateur ? Les terminaux déjà ouverts sont journalisés dès maintenant.",

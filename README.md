@@ -528,7 +528,7 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
-### 2.5.2
+### 2.5.3
 
 - **Encrypted backup is now a standard age file** (`backup.age`, opens with the age CLI): generated multi-word passphrase, size padding, neutral filename, legacy AES backups still import. Imported backups can no longer silently change host-key pins, enable agent forwarding, or add proxy/jump routing — dangerous differences are shown for confirmation and ignored. On a Mac without Touch ID, backup export/import asks for the account password instead.
 - **Security hardening**: Electron fuses (no RunAsNode, no Node options/inspect, asar integrity), terminal OSC 52 clipboard reads blocked and writes confirmed, external links http/https only, SFTP download traversal/symlink-escape refused, configuration sealed even in a shared/cloud folder, a persistent banner when no OS keychain is available, a local audit log, Ed25519-signed update checksums verified in-app, and server/bastion hardening templates in docs/server-hardening.md.

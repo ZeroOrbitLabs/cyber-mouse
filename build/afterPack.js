@@ -12,14 +12,49 @@
 // "Always Allow" for the Keychain item and asks again after every update
 // (and, on some versions, every launch).
 const { execFileSync } = require('child_process')
+const fs = require('fs')
 const path = require('path')
 const { applyFuses } = require('./fuses')
+
+// Build the Rust key helper for this slice's architecture and place it in
+// Contents/Resources/key-helper. Universal builds merge the two Mach-O
+// slices with lipo. If cargo is unavailable the app simply falls back to
+// direct ssh2 key handling, so a missing toolchain never breaks a release.
+function buildKeyHelper(ctx) {
+  const crate = path.join(__dirname, '..', 'native', 'key-helper')
+  const resources = path.join(ctx.appOutDir, `${ctx.packager.appInfo.productFilename}.app`, 'Contents', 'Resources')
+  const destination = path.join(resources, 'key-helper')
+  // universal slice: one architecture; merged app: fat binary via lipo
+  const targets = ctx.appOutDir.endsWith('-temp')
+    ? [ctx.arch === 3 || ctx.arch === 'arm64' ? 'aarch64-apple-darwin' : 'x86_64-apple-darwin']
+    : ['aarch64-apple-darwin', 'x86_64-apple-darwin']
+  const built = []
+  for (const target of targets) {
+    try {
+      execFileSync('rustup', ['target', 'add', target], { stdio: 'inherit' })
+    } catch {
+      // target may already be installed, or rustup may be absent
+    }
+    try {
+      execFileSync('cargo', ['build', '--release', '--target', target], { cwd: crate, stdio: 'inherit' })
+    } catch (error) {
+      console.warn('key-helper: cargo build failed, shipping without it:', error.message)
+      return
+    }
+    built.push(path.join(crate, 'target', target, 'release', 'cyber-mouse-key-helper'))
+  }
+  fs.mkdirSync(resources, { recursive: true })
+  if (built.length === 1) fs.copyFileSync(built[0], destination)
+  else execFileSync('lipo', ['-create', ...built, '-output', destination], { stdio: 'inherit' })
+  fs.chmodSync(destination, 0o755)
+}
 
 exports.default = async ctx => {
   // fuses first (every platform, every universal slice): flipping changes the
   // binary, so it must happen before signing
   await applyFuses(ctx)
   if (ctx.electronPlatformName !== 'darwin') return
+  buildKeyHelper(ctx)
   // Release builds pass a real Developer ID identity (dist:mac:signed): electron-builder signs and notarizes them.
   if (ctx.packager.platformSpecificBuildOptions?.identity) return
   // Universal builds pack x64/arm64 into *-temp dirs, merge them, then call

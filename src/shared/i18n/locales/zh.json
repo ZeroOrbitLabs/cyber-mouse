@@ -1560,6 +1560,8 @@
   "term.search_close": "关闭 (Esc)",
   "term.scrollback": "每个终端保留的行数",
   "term.scrollback_help": "用于向上滚动和搜索。行数越多占用内存越多。",
+  "term.predictive_echo": "慢速连接上的预测回显",
+  "term.predictive_echo_help": "输入的字符会立即显示，然后与服务器的回显核对。它在全屏程序中保持关闭，服务器响应不同时会自动停止。",
   "termlog.title": "终端日志",
   "termlog.open": "此终端的日志",
   "termlog.enable_ask": "{server} 的终端未记录日志。将它们显示的所有内容写入本机的文件吗？已打开的终端从现在开始记录。",

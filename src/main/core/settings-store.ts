@@ -164,6 +164,7 @@ export class SettingsStore {
       'showLocalPane',
       'autoTerminal',
       'termLog',
+      'termPredictiveEcho',
       'notifyLongTasks',
       'slowNetwork',
       'biometricLock',

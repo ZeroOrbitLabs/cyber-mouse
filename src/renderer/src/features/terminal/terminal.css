@@ -305,3 +305,26 @@
   font: inherit;
   padding: 0;
 }
+
+/* predictive echo: the typed characters shown before the server echoes them, underlined until confirmed */
+.term-prediction {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 8;
+}
+.term-prediction-cell,
+.term-prediction-cursor {
+  position: absolute;
+  background: var(--term-bg);
+  color: var(--term-fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: pre;
+  overflow: hidden;
+}
+.term-prediction-cursor {
+  background: var(--accent);
+  color: var(--term-bg);
+  text-decoration: none;
+}

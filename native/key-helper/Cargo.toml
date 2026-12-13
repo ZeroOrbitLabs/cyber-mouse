@@ -1,0 +1,15 @@
+[package]
+name = "cyber-mouse-key-helper"
+version = "0.1.0"
+edition = "2021"
+description = "Isolated SSH key holder for Cyber Mouse: serves the ssh-agent protocol so Electron never sees private key material"
+license = "MIT"
+
+[dependencies]
+ssh-key = { version = "0.7", features = ["crypto", "encryption", "mldsa44-ed25519"] }
+zeroize = "1"
+signature = "3"
+libc = "0.2"
+
+[profile.release]
+strip = true

@@ -1562,6 +1562,8 @@
   "term.search_close": "Close (Escape)",
   "term.scrollback": "Lines kept by each terminal",
   "term.scrollback_help": "For scrolling back and searching. More lines use more memory.",
+  "term.predictive_echo": "Predictive echo on slow connections",
+  "term.predictive_echo_help": "Typed characters appear at once, then are checked against what the server echoes. It stays off in full-screen programs, and stops by itself when the server echoes differently.",
   "termlog.title": "Terminal log",
   "termlog.open": "Log of this terminal",
   "termlog.enable_ask": "The terminals of {server} are not logged. Write everything they display to a file on this computer? The terminals already open are logged from now on.",

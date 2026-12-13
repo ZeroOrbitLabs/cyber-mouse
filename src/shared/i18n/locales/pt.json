@@ -1560,6 +1560,8 @@
   "term.search_close": "Fechar (Esc)",
   "term.scrollback": "Linhas mantidas por cada terminal",
   "term.scrollback_help": "Para rolar para trás e pesquisar. Mais linhas usam mais memória.",
+  "term.predictive_echo": "Eco preditivo em conexões lentas",
+  "term.predictive_echo_help": "Os caracteres digitados aparecem de imediato e depois são conferidos com o eco do servidor. Fica desativado em programas de tela cheia e para sozinho quando o servidor responde de outra forma.",
   "termlog.title": "Registo do terminal",
   "termlog.open": "Registo deste terminal",
   "termlog.enable_ask": "Os terminais de {server} não são registados. Gravar tudo o que mostram num ficheiro deste computador? Os terminais já abertos passam a ser registados.",

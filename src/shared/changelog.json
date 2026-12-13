@@ -1,6 +1,6 @@
 [
   {
-    "version": "2.5.2",
+    "version": "2.5.3",
     "date": "2026-12-13",
     "notes": [
       "**Encrypted backup is now a standard age file** (`backup.age`, opens with the age CLI): generated multi-word passphrase, size padding, neutral filename, legacy AES backups still import. Imported backups can no longer silently change host-key pins, enable agent forwarding, or add proxy/jump routing — dangerous differences are shown for confirmation and ignored. On a Mac without Touch ID, backup export/import asks for the account password instead.",

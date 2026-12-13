@@ -1560,6 +1560,8 @@
   "term.search_close": "Kapat (Esc)",
   "term.scrollback": "Her terminalin tuttuğu satır sayısı",
   "term.scrollback_help": "Geriye kaydırmak ve aramak için. Daha fazla satır daha fazla bellek kullanır.",
+  "term.predictive_echo": "Yavaş bağlantılarda öngörülü yankı",
+  "term.predictive_echo_help": "Yazılan karakterler anında görünür, ardından sunucunun yankısıyla karşılaştırılır. Tam ekran programlarda kapalı kalır ve sunucu farklı yanıt verdiğinde kendiliğinden durur.",
   "termlog.title": "Terminal günlüğü",
   "termlog.open": "Bu terminalin günlüğü",
   "termlog.enable_ask": "{server} terminalleri günlüğe kaydedilmiyor. Gösterdikleri her şey bu bilgisayardaki bir dosyaya yazılsın mı? Zaten açık olan terminaller de şimdiden itibaren kaydedilir.",

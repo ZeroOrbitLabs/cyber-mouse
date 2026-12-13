@@ -59,6 +59,8 @@ export interface Settings {
   termLog: boolean
   /** the folder of the terminal logs; empty: <userData>/terminal-logs */
   termLogDir: string
+  /** predictive echo in SSH terminals: typed characters show at once on slow links, checked against the echo */
+  termPredictiveEcho: boolean
   /** a system notification when a long task ends while the app is in the background */
   notifyLongTasks: boolean
   /** slow-network accelerator: SSH compression, fast ciphers, patient keepalives (next connections) */
@@ -94,6 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   termScrollback: 10000,
   termLog: false,
   termLogDir: '',
+  termPredictiveEcho: true,
   notifyLongTasks: true,
   slowNetwork: false,
   biometricLock: false,

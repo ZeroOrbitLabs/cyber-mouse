@@ -1560,6 +1560,8 @@
   "term.search_close": "닫기 (Esc)",
   "term.scrollback": "터미널마다 보관하는 줄 수",
   "term.scrollback_help": "뒤로 스크롤하고 검색하기 위한 것입니다. 줄이 많을수록 메모리를 더 사용합니다.",
+  "term.predictive_echo": "느린 연결에서 예측 에코",
+  "term.predictive_echo_help": "입력한 문자가 즉시 표시된 뒤 서버 에코와 대조됩니다. 전체 화면 프로그램에서는 꺼진 상태로 유지되며, 서버 응답이 다르면 스스로 멈춥니다.",
   "termlog.title": "터미널 로그",
   "termlog.open": "이 터미널의 로그",
   "termlog.enable_ask": "{server}의 터미널은 로그를 남기지 않습니다. 표시되는 모든 내용을 이 컴퓨터의 파일에 기록할까요? 이미 열린 터미널도 지금부터 기록됩니다.",

@@ -5,7 +5,9 @@ import type { AppContext, Platform } from './core/app-context'
 import { audit, initAuditLog } from './core/audit-log'
 import { createConfigCodec } from './core/config-crypto'
 import { ConfigState } from './core/config-state'
+import { biometricAvailable, biometricUnlock } from './core/biometric'
 import { ConnectionRegistry } from './core/connections'
+import { KeyHelperManager, keyHelperBinaryPath } from './core/key-helper'
 import type { WorkspaceExtension } from './core/extension'
 import { translator } from './core/i18n'
 import { ServerDirectory } from './core/server-directory'
@@ -38,6 +40,20 @@ import { accountChannel } from './features/workspace/account-channel'
 import { registerInviteLinks } from './features/workspace/invite-links'
 import { createWorkspaceExtension } from './features/workspace/extension'
 
+// Rust key helper: holds file keys and signs outside Electron; when the
+// Touch ID lock is on, every signature also asks for the fingerprint
+function createKeyHelper(platform: Platform, userData: string, t: (key: string) => string) {
+  if (platform.isWin) return undefined
+  const helper = new KeyHelperManager(
+    keyHelperBinaryPath(process.resourcesPath, app.getAppPath()),
+    `${userData}/run`,
+    () => biometricUnlock(t('lock.touch_id_reason')),
+  )
+  app.on('before-quit', () => helper.dispose())
+  return helper
+}
+
+// eslint-disable-next-line max-lines-per-function -- composition root wiring
 export function createContext(platform: Platform): AppContext {
   const userData = app.getPath('userData')
   initAuditLog(userData)
@@ -59,6 +75,7 @@ export function createContext(platform: Platform): AppContext {
     codec: () => localCodec(),
   })
   const servers = new ServerDirectory(config, t)
+  const keyHelper = createKeyHelper(platform, userData, t)
   const connections = new ConnectionRegistry(window, () => t('err.lost'))
   const ctx: AppContext = {
     app,
@@ -78,6 +95,8 @@ export function createContext(platform: Platform): AppContext {
       isWin: platform.isWin,
       agentForward: serverId => settings.forwardsAgentTo(serverId),
       slowNetwork: () => settings.current.slowNetwork === true,
+      keyHelper,
+      gateSignatures: () => settings.current.biometricLock === true && biometricAvailable(),
       confirmHostKey: async (server, fingerprint) => {
         const { response } = await window.showMessageBox({
           type: 'question',

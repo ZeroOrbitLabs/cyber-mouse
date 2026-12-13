@@ -12,6 +12,7 @@ import { decryptSecret, encryptSecret, keychainAvailable } from '../../core/secr
 import { call } from '../../core/shell'
 import { local } from '../storage/local-storage'
 import { open, sftpOver, type StorageServer } from '../storage/object-storage'
+import { enhanceFileAccess } from './folder-cache'
 
 const LOCAL_SERVER = { id: 'local', type: 'local', name: 'Local', host: '', port: 0 } as StoredServer
 
@@ -39,7 +40,8 @@ export class FileConnections {
       const server = await servers.resolve(serverId)
       if (!isShell(server)) return await this.openStorage(server, serverId)
       client = await this.ctx.ssh.connect(server, { ticket })
-      const sftp = await call<FileAccess>(client, 'sftp')
+      // wrapped once, here: folder cache invalidation and larger transfer chunking for every feature
+      const sftp = enhanceFileAccess(await call<FileAccess>(client, 'sftp'))
       const home = await call<string>(sftp, 'realpath', '.')
       const id = crypto.randomUUID()
       this.ctx.connections.add(id, { client, sftp, server, connectMs: client.connectMs })
@@ -58,7 +60,8 @@ export class FileConnections {
     const id = crypto.randomUUID()
     const disk = local()
     this.ctx.connections.add(id, {
-      sftp: sftpOver(disk) as unknown as FileAccess,
+      // no folder cache on the local disk: the OS changes it behind our back, and listing it is cheap
+      sftp: enhanceFileAccess(sftpOver(disk) as unknown as FileAccess, { folderCache: false }),
       server: LOCAL_SERVER,
       local: disk,
     })
@@ -86,7 +89,7 @@ export class FileConnections {
       onRefreshToken: (token: string) => this.saveRefreshToken(serverId, token),
     })) as unknown as FileAccess
     const id = crypto.randomUUID()
-    this.ctx.connections.add(id, { sftp, server, connectMs: Date.now() - started })
+    this.ctx.connections.add(id, { sftp: enhanceFileAccess(sftp), server, connectMs: Date.now() - started })
     return { id, home: '/' }
   }
 

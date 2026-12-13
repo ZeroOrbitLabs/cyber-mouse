@@ -1560,6 +1560,8 @@
   "term.search_close": "Tutup (Esc)",
   "term.scrollback": "Baris yang disimpan setiap terminal",
   "term.scrollback_help": "Untuk menggulir ke belakang dan mencari. Lebih banyak baris memakai lebih banyak memori.",
+  "term.predictive_echo": "Gema prediktif pada koneksi lambat",
+  "term.predictive_echo_help": "Karakter yang diketik muncul seketika, lalu dicocokkan dengan gema server. Fitur ini tetap mati di program layar penuh dan berhenti sendiri bila server membalas dengan cara lain.",
   "termlog.title": "Log terminal",
   "termlog.open": "Log terminal ini",
   "termlog.enable_ask": "Terminal {server} tidak dicatat. Tulis semua yang ditampilkannya ke file di komputer ini? Terminal yang sudah terbuka dicatat mulai sekarang.",

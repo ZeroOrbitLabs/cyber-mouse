@@ -1560,6 +1560,8 @@
   "term.search_close": "Schließen (Esc)",
   "term.scrollback": "Zeilen pro Terminal",
   "term.scrollback_help": "Zum Zurückblättern und Suchen. Mehr Zeilen brauchen mehr Speicher.",
+  "term.predictive_echo": "Vorausschauendes Echo bei langsamen Verbindungen",
+  "term.predictive_echo_help": "Getippte Zeichen erscheinen sofort und werden dann mit dem Echo des Servers verglichen. In Vollbildprogrammen bleibt es aus und es stoppt von selbst, wenn der Server anders antwortet.",
   "termlog.title": "Terminal-Protokoll",
   "termlog.open": "Protokoll dieses Terminals",
   "termlog.enable_ask": "Die Terminals von {server} werden nicht protokolliert. Alles, was sie anzeigen, in eine Datei auf diesem Computer schreiben? Bereits offene Terminals werden ab jetzt protokolliert.",

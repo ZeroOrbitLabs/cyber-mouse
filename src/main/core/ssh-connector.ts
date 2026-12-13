@@ -7,6 +7,7 @@ import type { StoredServer } from '@shared/servers/types'
 import type { SshClient } from './connections'
 import type { ConnectionAuth, ConnectOptions, WorkspaceExtension } from './extension'
 import type { Translate } from './i18n'
+import type { KeyHelperManager } from './key-helper'
 import { decryptSecret } from './secrets'
 
 export const KEY_PASSPHRASE_REQUIRED = 'KEY_PASSPHRASE_REQUIRED'
@@ -79,6 +80,10 @@ interface ConnectorDeps {
   slowNetwork: () => boolean
   /** ask the user to confirm a host key fingerprint never seen for this server */
   confirmHostKey: (server: StoredServer, fingerprint: string) => Promise<boolean>
+  /** Rust key helper: file keys are held and signed there, not in Electron */
+  keyHelper?: KeyHelperManager
+  /** gate every helper signature behind Touch ID (biometric lock setting) */
+  gateSignatures?: () => boolean
 }
 
 /** What a presented host key means for a server: known, changed, or first sight. */
@@ -160,7 +165,7 @@ export class SshConnector {
           this.pending.add(pending)
           client.once('close', () => reject(new Error(auth.error || 'connection_closed')))
         }
-        this.start(client, server, auth, { resolve, reject })
+        void this.start(client, server, auth, { resolve, reject })
       })
     } finally {
       if (pending) this.pending.delete(pending)
@@ -168,14 +173,27 @@ export class SshConnector {
     }
   }
 
-  private start(
+  private async start(
     client: Client,
     server: StoredServer,
     auth: ConnectionAuth | null | undefined,
     done: { resolve: (client: SshClient) => void; reject: (error: Error) => void },
-  ): void {
-    const privateKey = this.privateKey(server, auth)
-    const passphrase = auth?.passphrase || (server.key ? this.passphrases.get(server.key) : undefined)
+  ): Promise<void> {
+    let privateKey = this.privateKey(server, auth)
+    let passphrase = auth?.passphrase || (server.key ? this.passphrases.get(server.key) : undefined)
+    let agent = this.agent(auth)
+    let agentForward = this.forwardsAgent(server, auth)
+    const helper = await this.helperSocket(server, auth, passphrase, agentForward)
+    if (helper === 'need-passphrase') {
+      this.passphrases.delete(server.key as string)
+      return done.reject(new Error(KEY_PASSPHRASE_REQUIRED))
+    }
+    if (helper) {
+      privateKey = undefined
+      passphrase = undefined
+      agent = helper
+      agentForward = false // never forward the helper: a server must not sign with it
+    }
     const keyError = privateKey ? this.keyError(server, privateKey, passphrase, auth) : undefined
     if (keyError) return done.reject(keyError)
     const hostKey = { mismatch: false, refused: false }
@@ -200,8 +218,8 @@ export class SshConnector {
       password: this.password(server, auth),
       privateKey,
       passphrase,
-      agent: this.agent(auth),
-      agentForward: this.forwardsAgent(server, auth),
+      agent,
+      agentForward,
       tryKeyboard: true,
       ...slowNetworkOptions(this.deps.slowNetwork()),
       // a first-connect fingerprint prompt must not race the handshake timeout
@@ -214,6 +232,28 @@ export class SshConnector {
   }
 
   /** Why a key cannot be read: a passphrase is needed, or the key is invalid. */
+  /**
+   * Key isolation: a key *file* is handed to the Rust helper by path; it
+   * decrypts and signs there, and ssh2 authenticates through its ssh-agent
+   * socket, so the private key never enters Electron. Returns the socket,
+   * 'need-passphrase', or undefined for the direct path (vault/cloud keys,
+   * agent forwarding, or a key the helper cannot read).
+   */
+  private async helperSocket(
+    server: StoredServer,
+    auth: ConnectionAuth | null | undefined,
+    passphrase: string | undefined,
+    agentForward: boolean,
+  ): Promise<string | 'need-passphrase' | undefined> {
+    if (!this.deps.keyHelper || auth?.privateKey || agentForward) return undefined
+    if (server.authMode === 'password' || !server.key || !fs.existsSync(server.key)) return undefined
+    const helper = await this.deps.keyHelper.socketFor(server.key, passphrase, this.deps.gateSignatures?.() === true)
+    if ('socket' in helper) return helper.socket
+    if (helper.error === 'need-passphrase' || helper.error === 'bad-passphrase') return 'need-passphrase'
+    console.warn(`key-helper unavailable (${helper.error}); falling back to direct key handling`)
+    return undefined
+  }
+
   private keyError(
     server: StoredServer,
     privateKey: string | Buffer,

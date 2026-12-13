@@ -11,6 +11,13 @@ import type { Backend, Entry, Stat } from './backend'
 const posix = path.posix
 const norm = (p: string) => posix.resolve('/', p)
 
+/** stream buffering, matching the SFTP wrapper's chunking instead of Node's 16 KiB write default */
+const BUFFER_BYTES = 128 * 1024
+const bufferOf = (options: { highWaterMark?: number }): number =>
+  typeof options.highWaterMark === 'number' && Number.isFinite(options.highWaterMark) && options.highWaterMark > 0
+    ? Math.min(Math.floor(options.highWaterMark), BUFFER_BYTES)
+    : BUFFER_BYTES
+
 type Callback<T> = (error: Error | null, value?: T) => void
 
 /** an async function as a Node-style callback one */
@@ -46,11 +53,17 @@ const longname = (e: Entry) =>
   e.user ? `${e.dir ? 'd' : '-'}--------- 1 ${e.user} ${e.group || e.user} ${e.size || 0} Jan 1 00:00 ${e.name}` : ''
 
 /** uploads as the data arrives (FTP) */
-function streamingWriter(be: Backend & Required<Pick<Backend, 'putStream'>>, p: string, start: number): Writable {
-  const pass = new PassThrough()
+function streamingWriter(
+  be: Backend & Required<Pick<Backend, 'putStream'>>,
+  p: string,
+  start: number,
+  highWaterMark: number,
+): Writable {
+  const pass = new PassThrough({ highWaterMark })
   const sent = be.putStream(p, pass, start)
   sent.catch(() => {})
   const writer = new Writable({
+    highWaterMark,
     write: (chunk, _encoding, next) => (pass.write(chunk) ? next() : pass.once('drain', next)),
     final: cb => {
       pass.end()
@@ -66,9 +79,9 @@ function streamingWriter(be: Backend & Required<Pick<Backend, 'putStream'>>, p: 
 }
 
 /** the others need a known size: the stream is staged in a temporary file and sent on finish */
-function stagedWriter(be: Backend, p: string): Writable {
+function stagedWriter(be: Backend, p: string, highWaterMark: number): Writable {
   const tmp = path.join(os.tmpdir(), 'cyberdog-up-' + crypto.randomUUID())
-  const file = fs.createWriteStream(tmp)
+  const file = fs.createWriteStream(tmp, { highWaterMark })
   const cleanup = () => fs.rm(tmp, { force: true }, () => {})
   const send = async (cb: (error?: Error | null) => void) => {
     try {
@@ -81,6 +94,7 @@ function stagedWriter(be: Backend, p: string): Writable {
     }
   }
   const writer = new Writable({
+    highWaterMark,
     write: (chunk, _encoding, next) => (file.write(chunk) ? next() : file.once('drain', next)),
     final: cb => file.end(() => void send(cb)),
     destroy: (error, cb) => {
@@ -93,11 +107,17 @@ function stagedWriter(be: Backend, p: string): Writable {
   return writer
 }
 
+export interface StreamOptions {
+  start?: number
+  highWaterMark?: number
+  [option: string]: unknown
+}
+
 export interface SftpFacade {
   [method: string]: unknown
   end(): void
-  createReadStream(p: string, options?: { start?: number }): Readable
-  createWriteStream(p: string, options?: { start?: number }): Writable
+  createReadStream(p: string, options?: StreamOptions): Readable
+  createWriteStream(p: string, options?: StreamOptions): Writable
   canResume: { read: boolean; write: boolean }
   link?(p: string, seconds: number): Promise<string>
 }
@@ -134,13 +154,15 @@ export function sftpOver(be: Backend): SftpFacade {
       const flag = typeof options === 'function' ? undefined : options.flag
       writeFile(be, p, data, flag).then(() => done(null), done)
     },
-    fastGet: callback(async (remote: string, local: string) =>
-      pipeline(await be.get(norm(remote)), fs.createWriteStream(local)),
+    // the transfer options ssh2 understands (concurrency, chunkSize) are accepted and ignored here: the
+    // back-end moves the file its own way, only the local side gets the larger buffer
+    fastGet: callback(async (remote: string, local: string, _options?: unknown) =>
+      pipeline(await be.get(norm(remote)), fs.createWriteStream(local, { highWaterMark: BUFFER_BYTES })),
     ),
-    fastPut: callback((local: string, remote: string) => be.putFile(norm(remote), local)),
+    fastPut: callback((local: string, remote: string, _options?: unknown) => be.putFile(norm(remote), local)),
     /** start: byte offset (resume); backends that cannot start mid-file are not asked to (see canResume) */
-    createReadStream(p: string, options: { start?: number } = {}) {
-      const out = new PassThrough()
+    createReadStream(p: string, options: StreamOptions = {}) {
+      const out = new PassThrough({ highWaterMark: bufferOf(options) })
       be.get(norm(p), options.start || 0).then(
         res => {
           res.on('error', error => out.destroy(error))
@@ -152,10 +174,15 @@ export function sftpOver(be: Backend): SftpFacade {
     },
     /** continuing a transfer: reads can restart anywhere; writes only where the backend appends to a partial file */
     canResume: { read: true, write: !!be.resumableWrite },
-    createWriteStream(p: string, options: { start?: number } = {}) {
+    createWriteStream(p: string, options: StreamOptions = {}) {
       if (be.putStream)
-        return streamingWriter(be as Backend & Required<Pick<Backend, 'putStream'>>, norm(p), options.start || 0)
-      return stagedWriter(be, norm(p))
+        return streamingWriter(
+          be as Backend & Required<Pick<Backend, 'putStream'>>,
+          norm(p),
+          options.start || 0,
+          bufferOf(options),
+        )
+      return stagedWriter(be, norm(p), bufferOf(options))
     },
   }
 }
