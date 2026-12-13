@@ -2,7 +2,7 @@
 // A server tab: its explorers (two side by side with a divider), the connection loader while the first folder loads,
 // and what the other features add (the terminal under the explorers, the panels and the tool bar beside them).
 import { computed, ref } from 'vue'
-import connectionDog from '../../assets/icon.svg'
+import connectionMouse from '../../assets/icon.svg'
 import { t } from '../../i18n'
 import { startResize } from '../../ui/resize'
 import ExplorerPane from '../explorer/ExplorerPane.vue'
@@ -52,7 +52,7 @@ const paneStyle = (index: number) =>
       </div>
       <component :is="part" v-for="(part, index) in serverTabParts.dock" :key="index" :session="session" />
       <div v-if="session.opening" class="connection-loader" role="status" aria-live="polite">
-        <img class="connection-dog" :src="connectionDog" alt="" />
+        <img class="connection-mouse" :src="connectionMouse" alt="" />
         <b>{{ t('srv.opening') }}</b>
         <small>{{ session.server.name }} · {{ serverTarget(session.server) }}</small>
       </div>
