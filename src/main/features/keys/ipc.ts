@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path, { posix } from 'node:path'
-import { shell } from 'electron'
+import { powerMonitor, shell } from 'electron'
 import { utils as sshUtils } from 'ssh2'
 import type { AuthorizedKey, LocalKey, PrivateKeyInfo } from '@shared/ops/types'
 import type { AppContext } from '../../core/app-context'
@@ -128,7 +128,13 @@ export function registerKeys(ctx: AppContext): void {
       path.join(ctx.app.getPath('userData'), 'ssh-keys.json'),
     )
   const passphrases = createPassphraseStore(path.join(ctx.app.getPath('userData'), 'key-passphrases.json'))
-  for (const [keyId, passphrase] of passphrases.load()) ctx.ssh.passphrases.set(keyId, passphrase)
+  const loadRemembered = () => {
+    for (const [keyId, passphrase] of passphrases.load()) ctx.ssh.passphrases.set(keyId, passphrase)
+  }
+  loadRemembered()
+  // auto-lock clears passphrases from memory (app.ts); remembered ones return on unlock
+  powerMonitor.on('unlock-screen', loadRemembered)
+  powerMonitor.on('resume', loadRemembered)
   registerLocalKeys(ctx, store)
   registerServerKeys(ctx, store, passphrases)
 }

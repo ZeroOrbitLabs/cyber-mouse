@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { BrowserWindow, dialog, Menu, nativeTheme, screen, type BrowserWindowConstructorOptions } from 'electron'
 import type { AppContext } from './app-context'
+import { trustSender } from './ipc'
 import * as paths from './paths'
 import * as windowState from './window-state'
 
@@ -101,7 +102,11 @@ function windowOptions(ctx: AppContext, saved: SavedState | undefined): BrowserW
       preload: paths.preloadScript(),
       contextIsolation: true,
       nodeIntegration: false,
+      nodeIntegrationInWorker: false,
       sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      experimentalFeatures: false,
       additionalArguments: platform.isMas ? ['--cyberdog-mas'] : [],
     },
   }
@@ -129,6 +134,7 @@ export function createMainWindow(ctx: AppContext, onLoaded: () => void): Browser
   const state = new WindowStateFile(path.join(ctx.app.getPath('userData'), 'window-state.json'))
   const saved = state.read()
   const win = new BrowserWindow(windowOptions(ctx, saved))
+  trustSender(win.webContents.id)
   ctx.window.attach(win)
   protect(ctx, win)
   win.once('ready-to-show', () => {

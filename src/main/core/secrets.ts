@@ -1,10 +1,11 @@
 // Secrets at rest: encrypted with the operating system's keychain (Electron safeStorage), stored as base64.
 import { safeStorage } from 'electron'
 
-export const keychainAvailable = (): boolean => safeStorage.isEncryptionAvailable()
+export const keychainAvailable = (): boolean =>
+  safeStorage.isEncryptionAvailable() && safeStorage.getSelectedStorageBackend?.() !== 'basic_text'
 
 export function encryptSecret(value: string, unavailableMessage: string): string {
-  if (!safeStorage.isEncryptionAvailable()) throw new Error(unavailableMessage)
+  if (!keychainAvailable()) throw new Error(unavailableMessage)
   return safeStorage.encryptString(value).toString('base64')
 }
 

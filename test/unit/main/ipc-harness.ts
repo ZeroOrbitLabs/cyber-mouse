@@ -27,13 +27,18 @@ export const electronMock = {
 }
 
 /** Calls a channel as the window would. */
+// the bench calls as the trusted main window
+const { trustSender } = await import('../../../src/main/core/ipc')
+trustSender(1)
+const fakeEvent = { sender: { id: 1 }, senderFrame: { parent: null } }
+
 export const invoke = (channel: string, ...args: unknown[]): Promise<unknown> => {
   const handler = handlers.get(channel)
   if (!handler) throw new Error('no handler for ' + channel)
-  return new Promise(resolve => resolve(handler({}, ...args)))
+  return new Promise(resolve => resolve(handler(fakeEvent, ...args)))
 }
 
-export const send = (channel: string, ...args: unknown[]): void => listeners.get(channel)?.({}, ...args)
+export const send = (channel: string, ...args: unknown[]): void => listeners.get(channel)?.(fakeEvent, ...args)
 
 // a stub records its name and arguments, prints $OUT/<name> and exits with $OUT/<name>.code
 const STUB = `#!/bin/sh

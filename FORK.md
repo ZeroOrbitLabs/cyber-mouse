@@ -1,8 +1,8 @@
-# Cyber Mouse (Cyberdog fork) — remembered key passphrases
+# Cyber Mouse (Cyberdog fork)
 
-Local fork of https://github.com/pickywawa/cyberdog (MIT). One feature added:
-opt-in persistence of SSH key passphrases so the passphrase is not asked on
-every app launch.
+Local fork of https://github.com/pickywawa/cyberdog (MIT). Added: opt-in
+remembered key passphrases, sealed local configuration, sandbox/IPC
+hardening and auto-lock (below).
 
 ## What changed (keep this list current; it is the whole diff)
 
@@ -24,6 +24,27 @@ every app launch.
 - `src/shared/i18n/locales/en.json`: two strings (other locales fall back).
 - `test/unit/main/passphrase-store.test.ts` (new): store round-trip, mode
   600, keychain-unavailable refusal, forget.
+
+- `src/main/core/config-crypto.ts` (new): the local configuration (servers,
+  actions, groups, saved paths) is sealed at rest. ML-KEM is a KEM, not a
+  cipher, so this is KEM-DEM: ML-KEM-1024 + X25519 shared secrets combined
+  with HKDF-SHA-512, AES-256-GCM per file, AAD bound to the file's place.
+  Identity private keys are wrapped by the OS keychain in
+  `userData/config-identity.json` (mode 600); no keychain (or Linux
+  `basic_text`) means no sealing and legacy plaintext. A custom/shared
+  config folder stays plaintext so other machines can read it (sealed files
+  copied there open here and rewrite plain). Sealed files that cannot be
+  opened fail closed: load error is shown and saving is blocked, never a
+  silent skip/overwrite. Plaintext files are re-sealed on the first load.
+  **Do not downgrade** to a build without sealing: sealed `.json` files
+  would be misread and deleted by older code.
+- Sandbox/IPC: `app.enableSandbox()`, hardened `webPreferences`
+  (sandbox, contextIsolation, no nodeIntegration), IPC accepted only from
+  the main window's main frame.
+- Auto-lock: screen lock/suspend clears key passphrases from memory;
+  remembered ones reload on unlock/resume. Open SSH sessions are untouched.
+- `test/unit/main/config-crypto.test.ts` (new): seal/open, tamper and
+  wrong-place refusal, identity persistence, fail-closed stores.
 
 ## Syncing a new upstream release
 

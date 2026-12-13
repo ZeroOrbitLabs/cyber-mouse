@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import { app, powerMonitor } from 'electron'
 import type { AppContext, Platform } from './core/app-context'
+import { createConfigCodec } from './core/config-crypto'
 import { ConfigState } from './core/config-state'
 import { ConnectionRegistry } from './core/connections'
 import type { WorkspaceExtension } from './core/extension'
@@ -41,11 +42,22 @@ export function createContext(platform: Platform): AppContext {
   const window = new WindowHost()
   const settings = new SettingsStore(userData, platform.isMas)
   const t = translator(() => settings.current.lang)
+  // created lazily: safeStorage is not usable before the app is ready (Linux)
+  let configCodec: ReturnType<typeof createConfigCodec> | undefined
+  const localCodec = () => (configCodec ??= createConfigCodec(userData))
   const config = new ConfigState({
     root: () => settings.configRoot,
     userData,
     isCustom: () => !!settings.current.configPath.trim(),
     check: () => settings.checkConfigRoot(t('config.unavailable')),
+    // seal only the local configuration: a custom (possibly shared/synced) folder
+    // must stay readable by the other machines that use it; sealed files copied
+    // there can still be opened here, and are rewritten in plain on the next save
+    codec: () => {
+      const codec = localCodec()
+      if (!settings.current.configPath.trim()) return codec
+      return codec ? { seal: (text: string) => text, open: codec.open } : null
+    },
   })
   const servers = new ServerDirectory(config, t)
   const connections = new ConnectionRegistry(window, () => t('err.lost'))
@@ -132,6 +144,9 @@ export function registerFeatures(ctx: AppContext): Features {
       if (!ctx.platform.isMas) smbStorage.cleanupStaleMounts().catch(() => {})
       // watch events may have been missed while asleep
       powerMonitor.on('resume', () => sync.rescanAll())
+      // auto-lock: screen lock/suspend clears key passphrases from memory
+      for (const event of ['lock-screen', 'suspend'] as const)
+        powerMonitor.on(event, () => ctx.ssh.passphrases.clear())
       ctx.settings.load(ctx.app.getLocale().slice(0, 2))
       applySettings()
       applyNativeTheme(ctx.settings.current.theme)
@@ -142,7 +157,8 @@ export function registerFeatures(ctx: AppContext): Features {
     onWindowLoaded() {
       const { configPath } = ctx.settings.current
       if (configPath && !fs.existsSync(configPath)) ctx.window.send('toast', ctx.t('config.unavailable'), true, 10000)
-      if (ctx.config.pathsLoadError) ctx.window.send('toast', ctx.t('config.paths_error'), true, 10000)
+      if (ctx.config.loadError) ctx.window.send('toast', ctx.config.loadError.message, true, 10000)
+      else if (ctx.config.pathsLoadError) ctx.window.send('toast', ctx.t('config.paths_error'), true, 10000)
       updates.updater.check()
       setInterval(() => updates.updater.check(), REFRESH_INTERVAL).unref()
     },

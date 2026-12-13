@@ -5,6 +5,8 @@ import * as configPath from './core/config-path'
 import { createMainWindow, installMenu } from './core/main-window'
 import * as paths from './core/paths'
 
+// the renderer runs sandboxed (also set per-window in main-window.ts)
+app.enableSandbox()
 app.setName('Cyber Mouse')
 // the data location stays the same whatever the application bundle and its version
 configPath.initializeUserData(app)
