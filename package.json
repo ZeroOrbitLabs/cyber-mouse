@@ -1,0 +1,211 @@
+{
+  "name": "cyber-mouse",
+  "productName": "Cyber Mouse",
+  "version": "2.2.0",
+  "description": "A modern SFTP explorer, terminal and server-health dashboard for your SSH servers (macOS, Windows & Linux).",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "build:mas": "CYBERDOG_EDITION=mas electron-vite build && node build/mas-check.js",
+    "start": "electron-vite preview",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc -p tsconfig.node.json && tsc -p tsconfig.test.json && vue-tsc -p tsconfig.web.json",
+    "test": "vitest run",
+    "test:unit": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:e2e": "electron-vite build && playwright test",
+    "test:portable": "vitest run --exclude test/unit/main/health.test.ts --exclude test/unit/main/security.test.ts --exclude test/unit/shared/archive.test.ts --exclude test/unit/shared/processes.test.ts",
+    "postinstall": "patch-package && node tools/pty-helper.js",
+    "icons": "electron build/make-icons.js",
+    "changelog": "node tools/build-changelog.js",
+    "version": "node tools/build-changelog.js",
+    "dist": "electron-vite build && electron-builder --publish never",
+    "dist:mac": "electron-vite build && electron-builder --mac --publish never",
+    "dist:win": "electron-vite build && electron-builder --win --publish never",
+    "dist:linux": "electron-vite build && electron-builder --linux --publish never",
+    "dist:mas": "npm run build:mas && electron-builder --mac mas --universal --publish never --config build/electron-builder.mas.js",
+    "dist:mac:signed": "electron-vite build && electron-builder --mac --publish never -c.mac.identity=\"Alexis PICARD (C68LA5KQ8J)\" -c.mac.hardenedRuntime=true -c.mac.gatekeeperAssess=false -c.mac.notarize=true -c.mac.entitlements=build/entitlements.mac.plist -c.mac.entitlementsInherit=build/entitlements.mac.plist",
+    "dist:mac:universal": "electron-vite build && electron-builder --mac --universal --publish never"
+  },
+  "build": {
+    "appId": "online.zero-orbit.cyber-mouse",
+    "productName": "Cyber Mouse",
+    "copyright": "Copyright \u00a9 pickywawa",
+    "artifactName": "CyberMouse-${version}-${os}-${arch}.${ext}",
+    "npmRebuild": false,
+    "files": [
+      "out/**/*",
+      "src/shared/**/*",
+      "resources/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "afterPack": "build/afterPack.js",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "c6w67s9zjr-star",
+        "repo": "cyber-mouse"
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns",
+      "identity": null,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Development",
+      "synopsis": "SFTP explorer, terminal and server-health dashboard",
+      "maintainer": "pickywawa <44199439+pickywawa@users.noreply.github.com>",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "dmg": {
+      "title": "Cyber Mouse ${version}"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "artifactName": "Cyberdog-Setup-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Cyberdog-${version}-portable-${arch}.${ext}"
+    },
+    "asarUnpack": [
+      "resources/*.ps1",
+      "**/node_modules/node-pty/**"
+    ],
+    "protocols": [
+      {
+        "name": "Cyberdog invitation",
+        "schemes": [
+          "cyberdog"
+        ]
+      }
+    ],
+    "mas": {
+      "type": "distribution",
+      "entitlements": "build/entitlements.mas.plist",
+      "entitlementsInherit": "build/entitlements.mas.inherit.plist",
+      "provisioningProfile": "build/embedded.provisionprofile",
+      "hardenedRuntime": false,
+      "identity": "Alexis PICARD (C68LA5KQ8J)",
+      "extendInfo": {
+        "ElectronTeamID": "C68LA5KQ8J"
+      },
+      "files": [
+        "!**/node_modules/cpu-features/**",
+        "!**/node_modules/ssh2/lib/protocol/crypto/build/**"
+      ],
+      "artifactName": "Cyberdog-${version}-mas.${ext}"
+    }
+  },
+  "dependencies": {
+    "@noble/post-quantum": "^0.7.1",
+    "@xmldom/xmldom": "^0.8.15",
+    "@xterm/addon-search": "^0.16.0",
+    "adm-zip": "^0.6.1",
+    "basic-ftp": "^6.2.3",
+    "bcrypt-pbkdf": "^1.0.2",
+    "electron-updater": "^6.6.2",
+    "js-yaml": "^4.3.2",
+    "node-pty": "^1.1.0",
+    "ssh2": "1.17.0",
+    "tweetnacl": "^0.14.5"
+  },
+  "devDependencies": {
+    "@electron-toolkit/tsconfig": "^2.0.0",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/ssh2": "^1.15.6",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "azurite": "^3.37.0",
+    "electron": "^45.0.0",
+    "electron-builder": "^26.15.3",
+    "electron-vite": "^6.0.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.1.9",
+    "eslint-plugin-vue": "^10.13.0",
+    "ftp-srv": "^4.6.3",
+    "globals": "^17.15.0",
+    "jsdom": "^29.1.1",
+    "monaco-editor": "0.57.0",
+    "patch-package": "^8.0.1",
+    "pinia": "^4.1.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.47",
+    "vue-tsc": "^3.4.0"
+  },
+  "author": {
+    "name": "pickywawa",
+    "email": "44199439+pickywawa@users.noreply.github.com"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/c6w67s9zjr-star/cyber-mouse",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pickywawa/cyberdog.git"
+  }
+}

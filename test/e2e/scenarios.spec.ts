@@ -1,0 +1,183 @@
+// End-to-end scenarios: the contract the interface must keep through the rewrite.
+import { expect, test } from '@playwright/test'
+import fs from 'node:fs'
+import path from 'node:path'
+import { launchCyberMouse, SEED_SERVER, type CyberMouseApp } from './support/app'
+import { sshdAvailable } from './support/sshd'
+import { CyberMouseUi } from './support/ui'
+
+let cyberdog: CyberMouseApp | undefined
+
+test.afterEach(async () => {
+  await cyberdog?.close()
+  cyberdog = undefined
+})
+
+test('first launch shows the welcome screen and no server', async () => {
+  cyberdog = await launchCyberMouse()
+  const ui = new CyberMouseUi(cyberdog.page)
+  await expect(ui.emptyState()).toBeVisible()
+  await expect(ui.emptyState()).toContainText(ui.t('empty.title'))
+  await expect(ui.serverRows()).toHaveCount(0)
+  await expect(ui.serversHeading()).toHaveText(ui.t('app.servers'))
+})
+
+test('a server added with the form appears in the sidebar', async () => {
+  cyberdog = await launchCyberMouse()
+  const ui = new CyberMouseUi(cyberdog.page)
+  await ui.openAddServerForm()
+  await ui.fillServerForm({ name: 'Production', host: '10.0.0.5', user: 'deploy' })
+  await ui.submitDialog()
+  await expect(ui.serverRow('Production')).toBeVisible()
+  await expect(ui.serverRow('Production')).toContainText('deploy@10.0.0.5')
+  const saved = fs.readdirSync(path.join(cyberdog.temp, 'profile', 'Cyber Mouse', 'servers'))
+  expect(saved).toHaveLength(1)
+})
+
+test('the language chosen in the settings applies to the interface', async () => {
+  cyberdog = await launchCyberMouse()
+  const ui = new CyberMouseUi(cyberdog.page)
+  await ui.openSettings()
+  await ui.setLanguage('fr')
+  await expect(ui.serversHeading()).toHaveText(ui.t('app.servers'))
+})
+
+test.describe('with an SSH server', () => {
+  test.skip(!sshdAvailable(), 'OpenSSH sshd is not installed')
+
+  test('the explorer lists, creates and shows files of the server', async () => {
+    cyberdog = await launchCyberMouse({ ssh: true })
+    fs.writeFileSync(path.join(cyberdog.remote, 'notes.txt'), 'hello')
+    fs.mkdirSync(path.join(cyberdog.remote, 'logs'))
+    const ui = new CyberMouseUi(cyberdog.page)
+    await ui.openServer(SEED_SERVER.name)
+    await ui.goToPath(cyberdog.remote)
+    await expect(ui.fileRow('notes.txt')).toBeVisible()
+    await expect(ui.fileRow('logs')).toBeVisible()
+    await ui.newFolder('backups')
+    await expect(ui.fileRow('backups')).toBeVisible()
+    expect(fs.statSync(path.join(cyberdog.remote, 'backups')).isDirectory()).toBe(true)
+  })
+
+  test('the connection test of the server form reaches the server', async () => {
+    cyberdog = await launchCyberMouse({ ssh: true })
+    const ui = new CyberMouseUi(cyberdog.page)
+    await ui.serverRow(SEED_SERVER.name).click({ button: 'right' })
+    await cyberdog.page.locator('#menu .mi', { hasText: ui.t('srv.edit') }).click()
+    const form = ui.dialog()
+    await form.locator('.se-test-btn').click()
+    // a server seen for the first time: its fingerprint is accepted first
+    await cyberdog.page
+      .getByRole('dialog', { name: ui.t('bastion.trust_title') })
+      .getByRole('button', { name: ui.t('bastion.trust_accept') })
+      .click()
+    const result = form.locator('.bastion-test-result')
+    await expect(result).toHaveClass(/good/, { timeout: 20000 })
+  })
+
+  test('the terminal runs commands on the server', async () => {
+    cyberdog = await launchCyberMouse({ ssh: true })
+    const ui = new CyberMouseUi(cyberdog.page)
+    await ui.openServer(SEED_SERVER.name)
+    await ui.openTerminal()
+    const marker = path.join(cyberdog.remote, 'from-terminal.txt')
+    await ui.typeInTerminal(`echo terminal-ok > '${marker}'`)
+    await expect
+      .poll(() => fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim(), { timeout: 15000 })
+      .toBe('terminal-ok')
+  })
+
+  test('the search of the terminal finds what it displayed', async () => {
+    cyberdog = await launchCyberMouse({ ssh: true })
+    const ui = new CyberMouseUi(cyberdog.page)
+    await ui.openServer(SEED_SERVER.name)
+    await ui.openTerminal()
+    await ui.typeInTerminal('echo needle-$((40+2))')
+    await expect(cyberdog.page.locator('.xterm-rows').first()).toContainText('needle-42')
+    await cyberdog.page.keyboard.press(process.platform === 'darwin' ? 'Meta+f' : 'Control+Shift+F')
+    const bar = cyberdog.page.locator('.term-search')
+    await expect(bar).toBeVisible()
+    await bar.locator('input').fill('needle-42')
+    // the command typed does not hold it, its output does
+    await expect(bar.locator('.term-search-count')).toHaveText('1/1')
+    await bar.locator('input').fill('needle-404')
+    await expect(bar.locator('.term-search-count')).toHaveText(ui.t('term.search_none'))
+    await cyberdog.page.keyboard.press('Escape')
+    await expect(bar).toBeHidden()
+  })
+
+  test('the log of a terminal opens in the editor and follows the terminal', async () => {
+    cyberdog = await launchCyberMouse({ ssh: true })
+    const ui = new CyberMouseUi(cyberdog.page)
+    await ui.openServer(SEED_SERVER.name)
+    await ui.openTerminal()
+    await cyberdog.page.getByTestId('term-log').click()
+    // not logged yet: logging is offered for this server
+    await cyberdog.page
+      .getByRole('alertdialog', { name: ui.t('termlog.title') })
+      .getByRole('button', { name: ui.t('termlog.enable'), exact: true })
+      .click()
+    const editor = cyberdog.page.locator('.editor-panel')
+    await expect(editor.locator('.ed-tab.active')).toContainText('.log')
+    // the terminal keeps the keyboard: what is typed goes to the shell, not to the log
+    await expect(cyberdog.page.locator('.xterm-helper-textarea').first()).toBeFocused()
+    await cyberdog.page.keyboard.type('echo logged-$((40+2))', { delay: 15 })
+    await cyberdog.page.keyboard.press('Enter')
+    await expect(editor.locator('.view-lines')).toContainText('logged-42', { timeout: 15000 })
+    const folder = path.join(cyberdog.temp, 'profile', 'Cyber Mouse', 'terminal-logs')
+    const files = fs.readdirSync(folder)
+    expect(files).toHaveLength(1)
+    expect(fs.readFileSync(path.join(folder, String(files[0])), 'utf8')).toMatch(/^logged-42$/m)
+    const settings = JSON.parse(
+      fs.readFileSync(path.join(cyberdog.temp, 'profile', 'Cyber Mouse', 'settings.json'), 'utf8'),
+    )
+    expect(Object.values(settings.serverLaunch)).toEqual([expect.objectContaining({ termLog: true })])
+  })
+
+  test('the command palette runs again a command of the history', async () => {
+    cyberdog = await launchCyberMouse({ ssh: true })
+    const ui = new CyberMouseUi(cyberdog.page)
+    await ui.openServer(SEED_SERVER.name)
+    await ui.openTerminal()
+    await ui.typeInTerminal('echo palette-$((6*7))')
+    const rows = cyberdog.page.locator('.xterm-rows').first()
+    const shown = async () => ((await rows.innerText()).match(/^palette-42$/gm) ?? []).length
+    await expect.poll(shown).toBe(1)
+    await cyberdog.page.getByTestId('term-palette').click()
+    const palette = cyberdog.page.locator('.term-palette')
+    await palette.locator('input').fill('palette')
+    await expect(palette.locator('.term-palette-item').first()).toContainText('echo palette-$((6*7))')
+    await cyberdog.page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
+    await expect(palette).toBeHidden()
+    await expect.poll(shown).toBe(2)
+  })
+
+  test('two files of the server are compared side by side', async () => {
+    cyberdog = await launchCyberMouse({ ssh: true })
+    fs.writeFileSync(path.join(cyberdog.remote, 'a.conf'), 'port=80\nhost=web\n')
+    fs.writeFileSync(path.join(cyberdog.remote, 'b.conf'), 'port=8080\nhost=web\n')
+    const ui = new CyberMouseUi(cyberdog.page)
+    await ui.openServer(SEED_SERVER.name)
+    await ui.goToPath(cyberdog.remote)
+    await ui.fileRow('a.conf').click()
+    await ui.fileRow('b.conf').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] })
+    await ui.fileRow('b.conf').click({ button: 'right' })
+    await cyberdog.page.locator('#menu .mi', { hasText: ui.t('diff.compare_two') }).click()
+    const editor = cyberdog.page.locator('.editor-panel')
+    await expect(editor.locator('.ed-tab.active')).toContainText('a.conf ↔ b.conf')
+    await expect(editor.locator('.monaco-diff-editor')).toBeVisible()
+    await expect(editor.locator('.monaco-diff-editor .editor.modified .view-lines')).toContainText('port=8080')
+  })
+
+  test('the health panel says whether the system has updates', async () => {
+    cyberdog = await launchCyberMouse({ ssh: true })
+    const ui = new CyberMouseUi(cyberdog.page)
+    await ui.openServer(SEED_SERVER.name)
+    await cyberdog.page.getByTestId('view-button-dashboard').click()
+    const card = cyberdog.page.getByTestId('pkg-card')
+    await expect(card).toBeVisible()
+    // the local test server has apt, dnf, apk or none of them
+    const known = card.getByTestId('pkg-summary')
+    await expect(known.or(card.getByText(ui.t('pkg.unsupported')))).toBeVisible({ timeout: 60000 })
+  })
+})

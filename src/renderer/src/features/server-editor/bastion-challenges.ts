@@ -1,0 +1,41 @@
+// The questions of connections through bastions, asked one at a time; the main process can withdraw one.
+import { api } from '../../services/api'
+import { closeDialog, dialogStack, openDialog } from '../../ui/dialogs/dialogs'
+import BastionChallengeDialog from './BastionChallengeDialog.vue'
+
+import type { BastionChallenge } from '@shared/workspace/types'
+
+export type { BastionChallenge }
+
+let queue: BastionChallenge[] = []
+let active: BastionChallenge | null = null
+/** withdrawn by the main process: no answer to send */
+let withdrawn = false
+
+async function askNext(): Promise<void> {
+  if (active) return
+  const challenge = queue.shift()
+  if (!challenge) return
+  active = challenge
+  const answer = await openDialog<{ accept: boolean; responses?: string[] }>(BastionChallengeDialog, { challenge })
+  if (!withdrawn) await api.invoke('bastions:respond', challenge.id, answer ?? { accept: false }).catch(() => {})
+  active = null
+  withdrawn = false
+  void askNext()
+}
+
+function withdraw(id: string): void {
+  queue = queue.filter(challenge => challenge.id !== id)
+  if (active?.id !== id) return
+  const dialog = dialogStack.find(d => (d.props.challenge as BastionChallenge | undefined)?.id === id)
+  withdrawn = true
+  if (dialog) closeDialog(dialog, null, true)
+}
+
+export function listenToBastionChallenges(): void {
+  api.on('bastions:challenge', challenge => {
+    queue.push(challenge)
+    void askNext()
+  })
+  api.on('bastions:challenge-closed', ({ id }) => withdraw(id))
+}

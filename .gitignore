@@ -1,0 +1,20 @@
+node_modules
+dist
+.DS_Store
+
+.env
+.env.*
+!.env.example
+
+# Mac App Store provisioning profile (personal, regenerated from App Store Connect)
+build/*.provisionprofile
+
+__pycache__/
+
+# Playwright
+test-results/
+playwright-report/
+
+# Build output
+out/
+*.tsbuildinfo
