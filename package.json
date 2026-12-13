@@ -41,7 +41,9 @@
       "out/**/*",
       "src/shared/**/*",
       "resources/**/*",
-      "package.json"
+      "package.json",
+      "!**/node_modules/cpu-features/**",
+      "!**/node_modules/ssh2/lib/protocol/crypto/build/**"
     ],
     "directories": {
       "output": "dist",
@@ -59,6 +61,7 @@
       "category": "public.app-category.developer-tools",
       "icon": "build/icon.icns",
       "identity": null,
+      "x64ArchFiles": "Contents/Resources/app.asar.unpacked/node_modules/node-pty/prebuilds/**",
       "target": [
         {
           "target": "dmg",
