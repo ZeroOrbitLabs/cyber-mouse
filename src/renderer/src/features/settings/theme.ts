@@ -13,6 +13,12 @@ export const THEMES: Record<ThemeId, readonly [string, string]> = {
   dracula: ['#bd93f9', '#ff79c6'],
   forest: ['#34d399', '#a3e635'],
   sunset: ['#ff7a59', '#ffc46b'],
+  rose: ['#e5487d', '#f78fb3'],
+  peach: ['#f08c4a', '#ffc46b'],
+  ocean: ['#22b8cf', '#3b82f6'],
+  nord: ['#88c0d0', '#81a1c1'],
+  solarized: ['#268bd2', '#2aa198'],
+  mono: ['#f5f5f5', '#8a8a8a'],
 }
 
 export const THEME_IDS = Object.keys(THEMES) as ThemeId[]

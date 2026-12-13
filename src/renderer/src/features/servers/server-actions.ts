@@ -72,13 +72,13 @@ export function serverMenu(server: PublicServer): MenuEntry[] {
   const local = !server.teamId && !server.vaultId
   const shell: MenuEntry[] = isShell(server)
     ? [
-        { label: t('srv.terminal'), icon: 'terminal', run: () => serverHooks.open(server, { terminal: true }) },
+        { label: t('srv.ssh'), icon: 'terminal', run: () => serverHooks.open(server, { terminal: true }) },
         { label: t('qa.menu'), icon: 'zap', children: () => serverHooks.quickActions(server) },
       ]
     : []
   const movable = canManage(server) && servers.groupsBeside(server).length > 0
   return [
-    { label: t('srv.open'), icon: 'folder', run: () => serverHooks.open(server) },
+    { label: t('srv.sftp'), icon: 'folder', run: () => serverHooks.open(server) },
     ...shell,
     '-',
     ...(local

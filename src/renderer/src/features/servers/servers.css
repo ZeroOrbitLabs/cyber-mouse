@@ -100,7 +100,8 @@
   margin-left: 0;
 }
 #servers li.srv:not(:hover):not(:focus-within) .ib.fav:not(.favon),
-#servers li.srv:not(:hover):not(:focus-within) .edit {
+#servers li.srv:not(:hover):not(:focus-within) .edit,
+#servers li.srv:not(:hover):not(:focus-within) .section-btn {
   display: none;
 }
 #servers li.srv:focus-within .ib.fav,

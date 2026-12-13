@@ -16,6 +16,8 @@ export interface ServerSession {
   closed: boolean
   /** a terminal is open in the tab (reopened with the session) */
   terminalOpen: boolean
+  /** the section shown: SFTP files, or the SSH terminal full-height (separate sections, one connection) */
+  mode: 'sftp' | 'ssh'
 }
 
 export function createSession(server: PublicServer): ServerSession {
@@ -29,6 +31,7 @@ export function createSession(server: PublicServer): ServerSession {
     opening: true,
     closed: false,
     terminalOpen: false,
+    mode: 'sftp',
   }) as ServerSession
 }
 
@@ -93,3 +96,8 @@ export const sessionFolders = (session: ServerSession): string[] =>
     .filter(pane => !pane.local)
     .map(pane => pane.path || pane.wantedPath || '')
     .filter(Boolean)
+
+/** switches the tab between its SFTP and SSH sections */
+export function setSessionMode(session: ServerSession, mode: ServerSession['mode']): void {
+  session.mode = mode
+}

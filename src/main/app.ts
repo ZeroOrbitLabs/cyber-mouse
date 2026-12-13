@@ -9,7 +9,7 @@ import type { WorkspaceExtension } from './core/extension'
 import { translator } from './core/i18n'
 import { ServerDirectory } from './core/server-directory'
 import { SettingsStore } from './core/settings-store'
-import { SshConnector } from './core/ssh-connector'
+import { formatFingerprint, SshConnector } from './core/ssh-connector'
 import { WindowHost } from './core/window-host'
 import { registerActions } from './features/actions/ipc'
 import { registerCertificates } from './features/certificates/ipc'
@@ -78,6 +78,21 @@ export function createContext(platform: Platform): AppContext {
       isMas: platform.isMas,
       isWin: platform.isWin,
       agentForward: serverId => settings.forwardsAgentTo(serverId),
+      slowNetwork: () => settings.current.slowNetwork === true,
+      confirmHostKey: async (server, fingerprint) => {
+        const { response } = await window.showMessageBox({
+          type: 'question',
+          buttons: [t('hostkey.trust'), t('btn.cancel')],
+          defaultId: 1,
+          cancelId: 1,
+          message: t('hostkey.title', { server: server.name }),
+          detail: t('hostkey.detail', {
+            host: `${server.user}@${server.host}:${server.port}`,
+            fingerprint: formatFingerprint(fingerprint),
+          }),
+        })
+        return response === 0
+      },
     }),
   }
   return ctx
@@ -144,9 +159,6 @@ export function registerFeatures(ctx: AppContext): Features {
       if (!ctx.platform.isMas) smbStorage.cleanupStaleMounts().catch(() => {})
       // watch events may have been missed while asleep
       powerMonitor.on('resume', () => sync.rescanAll())
-      // auto-lock: screen lock/suspend clears key passphrases from memory
-      for (const event of ['lock-screen', 'suspend'] as const)
-        powerMonitor.on(event, () => ctx.ssh.passphrases.clear())
       ctx.settings.load(ctx.app.getLocale().slice(0, 2))
       applySettings()
       applyNativeTheme(ctx.settings.current.theme)

@@ -15,6 +15,40 @@ export const UNSUPPORTED_KEY_TYPE = /Unsupported (?:OpenSSH )?(?:private |public
 const READY_TIMEOUT = 15000
 const KEEPALIVE = 15000
 
+/**
+ * Slow-network accelerator options. Honest scope: compression shrinks text and
+ * directory listings (not already-compressed files), fast AEAD ciphers cut CPU,
+ * patient keepalives ride out dropouts, and a longer handshake timeout tolerates
+ * high latency. Multiplexing needs nothing here: SFTP and terminals already
+ * share this one connection as separate SSH channels.
+ */
+export function slowNetworkOptions(enabled: boolean): {
+  keepaliveInterval: number
+  keepaliveCountMax: number
+  readyTimeout: number
+  algorithms?: { compress: string[]; cipher: string[] }
+} {
+  if (!enabled) return { keepaliveInterval: KEEPALIVE, keepaliveCountMax: 3, readyTimeout: READY_TIMEOUT }
+  return {
+    keepaliveInterval: 5000,
+    keepaliveCountMax: 12,
+    readyTimeout: 30000,
+    algorithms: {
+      compress: ['zlib@openssh.com', 'zlib', 'none'],
+      cipher: [
+        'chacha20-poly1305@openssh.com',
+        'aes128-gcm@openssh.com',
+        'aes256-gcm@openssh.com',
+        'aes128-ctr',
+        'aes192-ctr',
+        'aes256-ctr',
+        'aes128-gcm',
+        'aes256-gcm',
+      ],
+    },
+  }
+}
+
 interface ConnectorDeps {
   extension: () => WorkspaceExtension
   t: Translate
@@ -24,7 +58,21 @@ interface ConnectorDeps {
   isWin: boolean
   /** the user chose to forward the SSH agent to this server (Behaviour page of the server) */
   agentForward: (serverId: string | undefined) => boolean
+  /** the slow-network accelerator is on (Settings > Servers) */
+  slowNetwork: () => boolean
+  /** ask the user to confirm a host key fingerprint never seen for this server */
+  confirmHostKey: (server: StoredServer, fingerprint: string) => Promise<boolean>
 }
+
+/** What a presented host key means for a server: known, changed, or first sight. */
+export function hostKeyDecision(known: string | undefined, fingerprint: string): 'known' | 'changed' | 'new' {
+  if (!known) return 'new'
+  return known === fingerprint ? 'known' : 'changed'
+}
+
+/** A SHA-256 fingerprint (hex from ssh2) in OpenSSH form, to compare with ssh-keygen -lf. */
+export const formatFingerprint = (fingerprint: string): string =>
+  'SHA256:' + Buffer.from(fingerprint, 'hex').toString('base64').replace(/=+$/, '')
 
 /** A client that is still authenticating with credentials from a vault: closed when the vault locks. */
 export interface PendingClient {
@@ -36,6 +84,8 @@ export class SshConnector {
   /** passphrases typed by the user, by key file (or 'cloud:<server id>' for keys from a team) */
   readonly passphrases = new Map<string, string>()
   readonly pending = new Set<PendingClient>()
+  /** one host-key prompt per server, however many connections race to be first */
+  private readonly hostKeyPrompts = new Map<string, Promise<boolean>>()
 
   constructor(private readonly deps: ConnectorDeps) {}
 
@@ -106,13 +156,14 @@ export class SshConnector {
     const passphrase = auth?.passphrase || (server.key ? this.passphrases.get(server.key) : undefined)
     const keyError = privateKey ? this.keyError(server, privateKey, passphrase, auth) : undefined
     if (keyError) return done.reject(keyError)
-    const hostKey = { mismatch: false }
+    const hostKey = { mismatch: false, refused: false }
     const started = Date.now()
     client.on('ready', () => {
+      if (this.deps.slowNetwork()) client.setNoDelay(true)
       Object.assign(client, { connectMs: Date.now() - started })
       done.resolve(client as unknown as SshClient)
     })
-    client.on('error', error => done.reject(this.connectionError(error, hostKey.mismatch, auth)))
+    client.on('error', error => done.reject(this.connectionError(error, hostKey, auth)))
     // eslint-disable-next-line max-params -- ssh2's callback
     client.on('keyboard-interactive', (_name, _instructions, _lang, prompts, finish) =>
       finish(
@@ -129,10 +180,13 @@ export class SshConnector {
       agent: this.agent(auth),
       agentForward: this.forwardsAgent(server, auth),
       tryKeyboard: true,
-      keepaliveInterval: KEEPALIVE,
-      readyTimeout: READY_TIMEOUT,
+      ...slowNetworkOptions(this.deps.slowNetwork()),
+      // a first-connect fingerprint prompt must not race the handshake timeout
+      ...(server.fp ? {} : { readyTimeout: 120000 }),
       hostHash: 'sha256',
-      hostVerifier: (fingerprint: string) => this.verifyHost(server, fingerprint, hostKey),
+      // with hostHash set, ssh2 passes the fingerprint string and a verify callback
+      hostVerifier: ((fingerprint: string, verify: (ok: boolean) => void) =>
+        void this.verifyHost(server, fingerprint, hostKey).then(verify)) as never,
     } as Parameters<Client['connect']>[0])
   }
 
@@ -152,26 +206,52 @@ export class SshConnector {
     return new Error(KEY_PASSPHRASE_REQUIRED)
   }
 
-  private connectionError(error: Error, mismatch: boolean, auth: ConnectionAuth | null | undefined): Error {
-    if (mismatch) return new Error(this.deps.t('err.hostkey'))
+  private connectionError(
+    error: Error,
+    hostKey: { mismatch: boolean; refused: boolean },
+    auth: ConnectionAuth | null | undefined,
+  ): Error {
+    if (hostKey.refused) return new Error(this.deps.t('hostkey.refused'))
+    if (hostKey.mismatch) return new Error(this.deps.t('err.hostkey'))
     if (auth) return new Error(auth.error || 'connection_failed')
     return error
   }
 
-  /** Trust on first use: the first fingerprint is saved, a different one later is refused. */
-  private verifyHost(server: StoredServer, fingerprint: string, hostKey: { mismatch: boolean }): boolean {
-    if (!server.fp) {
-      server.fp = fingerprint
-      try {
-        const extension = this.deps.extension()
-        if (extension.owns(server.id)) extension.saveCredentials(server, { fp: fingerprint })
-        else this.deps.persistServers()
-      } catch {
-        hostKey.mismatch = true
-        return false
-      }
+  /**
+   * First connect: the user confirms the fingerprint before anything is
+   * trusted or saved. A known fingerprint passes silently; a changed one is
+   * refused. Rejecting the prompt refuses the connection and saves nothing.
+   */
+  private async verifyHost(
+    server: StoredServer,
+    fingerprint: string,
+    hostKey: { mismatch: boolean; refused: boolean },
+  ): Promise<boolean> {
+    const decision = hostKeyDecision(server.fp, fingerprint)
+    if (decision === 'known') return true
+    if (decision === 'changed') {
+      hostKey.mismatch = true
+      return false
     }
-    hostKey.mismatch = server.fp !== fingerprint
-    return !hostKey.mismatch
+    let prompt = this.hostKeyPrompts.get(server.id)
+    if (!prompt) {
+      prompt = this.deps.confirmHostKey(server, fingerprint).catch(() => false)
+      this.hostKeyPrompts.set(server.id, prompt)
+      void prompt.finally(() => this.hostKeyPrompts.delete(server.id))
+    }
+    if (!(await prompt)) {
+      hostKey.refused = true
+      return false
+    }
+    server.fp = fingerprint
+    try {
+      const extension = this.deps.extension()
+      if (extension.owns(server.id)) extension.saveCredentials(server, { fp: fingerprint })
+      else this.deps.persistServers()
+    } catch {
+      hostKey.mismatch = true
+      return false
+    }
+    return true
   }
 }

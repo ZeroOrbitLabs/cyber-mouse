@@ -1634,5 +1634,21 @@
   "settings.tab.terminal": "Terminale",
   "settings.desc.terminal": "Le righe conservate dai terminali per scorrere indietro, e i loro log.",
   "keys.remember_passphrase": "Remember in the system keychain",
-  "keys.forget_passphrases": "Forget remembered passphrases"
+  "keys.forget_passphrases": "Forget remembered passphrases",
+  "theme.rose": "Rosa",
+  "theme.peach": "Pesca",
+  "theme.ocean": "Oceano",
+  "theme.nord": "Nord",
+  "theme.solarized": "Solarized",
+  "theme.mono": "Mono",
+  "settings.slow_network": "Acceleratore per reti lente",
+  "settings.slow_network_help": "Per collegamenti lenti: compressione SSH, cifrari veloci, TCP_NODELAY e keepalive pazienti sulle nuove connessioni. SFTP e terminali condividono già una connessione multiplexata.",
+  "srv.sftp": "File SFTP",
+  "srv.ssh": "Terminale SSH",
+  "ws.sftp": "SFTP",
+  "ws.ssh": "SSH",
+  "hostkey.title": "Fidarsi di questo server?",
+  "hostkey.detail": "Prima connessione a {host}.\n\nImpronta della chiave host:\n{fingerprint}\n\nConfrontala con quella del provider. Fidati solo se corrisponde.",
+  "hostkey.trust": "Fidati e connettiti",
+  "hostkey.refused": "Connessione annullata: la chiave host non è stata accettata."
 }

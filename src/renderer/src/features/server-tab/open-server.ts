@@ -20,9 +20,10 @@ function tabTitle(server: PublicServer): string {
 export function openServer(server: PublicServer, options: OpenServerOptions = {}): ServerSession | null {
   if (server.loading) return null
   const session = createSession(server)
+  if (options.terminal) session.mode = 'ssh'
   const tab = useTabs().add({
     kind: 'files',
-    name: server.name,
+    name: options.terminal ? `${server.name} · SSH` : `${server.name} · SFTP`,
     title: tabTitle(server),
     icon: 'folder',
     server,

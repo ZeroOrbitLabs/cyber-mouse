@@ -1,5 +1,16 @@
 [
   {
+    "version": "2.4.0",
+    "date": "2026-12-13",
+    "notes": [
+      "**SSH and SFTP are separate sections**: a server tab switches between its SFTP files and a full-height SSH terminal, and each server in the sidebar has explicit SFTP and SSH buttons.",
+      "**Slow-network accelerator** (Settings › Servers): SSH compression, fast ciphers, TCP_NODELAY and patient keepalives for slow or high-latency links.",
+      "**Six new colour themes**: Rose, Peach, Ocean, Nord, Solarized and Mono.",
+      "**Host key confirmation**: the first connection to a server shows its SHA-256 fingerprint and asks before trusting it; a changed key is refused. Agent forwarding stays off unless enabled per server.",
+      "Remembered key passphrases no longer auto-lock on screen lock or sleep."
+    ]
+  },
+  {
     "version": "2.2.0",
     "date": "2026-12-07",
     "notes": [

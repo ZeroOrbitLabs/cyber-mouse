@@ -21,6 +21,7 @@ export type SettingsDraft = Pick<
   | 'termLog'
   | 'termLogDir'
   | 'notifyLongTasks'
+  | 'slowNetwork'
 >
 
 export const draftOf = (settings: Settings): SettingsDraft => ({
@@ -42,6 +43,7 @@ export const draftOf = (settings: Settings): SettingsDraft => ({
   termLog: !!settings.termLog,
   termLogDir: settings.termLogDir || '',
   notifyLongTasks: settings.notifyLongTasks !== false,
+  slowNetwork: !!settings.slowNetwork,
 })
 
 export const patchOf = (draft: SettingsDraft): SettingsPatch => ({

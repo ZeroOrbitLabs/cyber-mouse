@@ -1,7 +1,23 @@
 // Preferences of this computer (userData/settings.json).
 
 export type ThemeId =
-  'system' | 'light' | 'lavender' | 'sand' | 'mint' | 'dark' | 'nebula' | 'midnight' | 'dracula' | 'forest' | 'sunset'
+  | 'system'
+  | 'light'
+  | 'lavender'
+  | 'sand'
+  | 'mint'
+  | 'rose'
+  | 'peach'
+  | 'dark'
+  | 'nebula'
+  | 'midnight'
+  | 'dracula'
+  | 'forest'
+  | 'sunset'
+  | 'ocean'
+  | 'nord'
+  | 'solarized'
+  | 'mono'
 
 /** What happens when a server opens: '' follows the general setting, 'none' does nothing. */
 export interface LaunchPreferences {
@@ -37,6 +53,8 @@ export interface Settings {
   termLogDir: string
   /** a system notification when a long task ends while the app is in the background */
   notifyLongTasks: boolean
+  /** slow-network accelerator: SSH compression, fast ciphers, patient keepalives (next connections) */
+  slowNetwork: boolean
   serverLaunch: Record<string, LaunchPreferences>
   lastVersion?: string
   installedOn?: string
@@ -67,6 +85,7 @@ export const DEFAULT_SETTINGS: Settings = {
   termLog: false,
   termLogDir: '',
   notifyLongTasks: true,
+  slowNetwork: false,
   serverLaunch: {},
 }
 
@@ -74,7 +93,7 @@ export const MIN_SCROLLBACK = 1000
 export const MAX_SCROLLBACK = 100000
 
 /** Light themes; the others are dark (native dialogs, scroll bars, form controls). */
-export const LIGHT_THEMES: readonly string[] = ['light', 'lavender', 'sand', 'mint']
+export const LIGHT_THEMES: readonly string[] = ['light', 'lavender', 'sand', 'mint', 'rose', 'peach']
 
 /** A tab restored at launch: the server, its terminal, the folders of its explorers. */
 export interface SessionTab {

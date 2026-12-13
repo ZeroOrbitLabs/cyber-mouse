@@ -263,3 +263,36 @@
   font-size: 11px;
   padding: 6px 8px;
 }
+
+/* SSH and SFTP as separate sections of a server tab */
+.ws-sections {
+  display: flex;
+  gap: 4px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--side);
+  flex: none;
+}
+.ws-sections button {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--dim);
+  border-radius: 8px;
+  padding: 4px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ws-sections button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.ws-main.ssh-mode > .term-wrap {
+  flex: 1;
+  height: auto !important;
+  border-top: 0;
+}
+.ws-main.ssh-mode .splitter {
+  display: none;
+}

@@ -91,6 +91,24 @@ function drop(): void {
       <small v-if="connectionLabel" class="srv-connection-label" :title="connectionLabel">{{ connectionLabel }}</small>
     </div>
     <button
+      v-if="isShell(server)"
+      class="ib section-btn"
+      :title="t('srv.sftp')"
+      data-testid="open-sftp"
+      @click.stop="serverHooks.open(server)"
+    >
+      <AppIcon name="folder" />
+    </button>
+    <button
+      v-if="isShell(server)"
+      class="ib section-btn"
+      :title="t('srv.ssh')"
+      data-testid="open-ssh"
+      @click.stop="serverHooks.open(server, { terminal: true })"
+    >
+      <AppIcon name="terminal" />
+    </button>
+    <button
       v-if="local"
       class="ib fav"
       :class="{ favon: server.favorite }"

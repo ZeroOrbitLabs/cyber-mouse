@@ -1634,5 +1634,21 @@
   "settings.tab.terminal": "Terminal",
   "settings.desc.terminal": "Die Zeilen, die Terminals zum Zurückscrollen behalten, und ihre Protokolle.",
   "keys.remember_passphrase": "Remember in the system keychain",
-  "keys.forget_passphrases": "Forget remembered passphrases"
+  "keys.forget_passphrases": "Forget remembered passphrases",
+  "theme.rose": "Rose",
+  "theme.peach": "Pfirsich",
+  "theme.ocean": "Ozean",
+  "theme.nord": "Nord",
+  "theme.solarized": "Solarized",
+  "theme.mono": "Mono",
+  "settings.slow_network": "Beschleuniger für langsame Netze",
+  "settings.slow_network_help": "Für langsame Verbindungen: SSH-Kompression, schnelle Chiffren, TCP_NODELAY und geduldige Keepalives bei neuen Verbindungen. SFTP und Terminals teilen bereits eine multiplexte Verbindung.",
+  "srv.sftp": "SFTP-Dateien",
+  "srv.ssh": "SSH-Terminal",
+  "ws.sftp": "SFTP",
+  "ws.ssh": "SSH",
+  "hostkey.title": "Diesem Server vertrauen?",
+  "hostkey.detail": "Erste Verbindung zu {host}.\n\nHost-Key-Fingerprint:\n{fingerprint}\n\nVergleichen Sie ihn mit dem Ihres Anbieters. Nur bei Übereinstimmung vertrauen.",
+  "hostkey.trust": "Vertrauen und verbinden",
+  "hostkey.refused": "Verbindung abgebrochen: Der Host-Key wurde nicht akzeptiert."
 }

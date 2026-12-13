@@ -6,8 +6,8 @@ import connectionMouse from '../../assets/icon.svg'
 import { t } from '../../i18n'
 import { startResize } from '../../ui/resize'
 import ExplorerPane from '../explorer/ExplorerPane.vue'
-import { serverTarget } from '../servers/server-labels'
-import { focusPane, toggleLocal, toggleSplit, type ServerSession } from './server-session'
+import { isShell, serverTarget } from '../servers/server-labels'
+import { focusPane, setSessionMode, toggleLocal, toggleSplit, type ServerSession } from './server-session'
 import { serverTabParts } from './server-tab-parts'
 
 const props = defineProps<{ session: ServerSession; tabId: string; active: boolean }>()
@@ -34,8 +34,34 @@ const paneStyle = (index: number) =>
 
 <template>
   <div class="pane ws">
-    <div class="ws-main" :class="{ opening: session.opening }" :aria-busy="session.opening">
-      <div ref="explorers" class="explorers">
+    <div
+      class="ws-main"
+      :class="{ opening: session.opening, 'ssh-mode': session.mode === 'ssh' }"
+      :aria-busy="session.opening"
+    >
+      <div v-if="isShell(session.server)" class="ws-sections" role="tablist" aria-label="SSH / SFTP">
+        <button
+          type="button"
+          role="tab"
+          data-testid="section-sftp"
+          :aria-selected="session.mode === 'sftp'"
+          :class="{ on: session.mode === 'sftp' }"
+          @click="setSessionMode(session, 'sftp')"
+        >
+          {{ t('ws.sftp') }}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-testid="section-ssh"
+          :aria-selected="session.mode === 'ssh'"
+          :class="{ on: session.mode === 'ssh' }"
+          @click="setSessionMode(session, 'ssh')"
+        >
+          {{ t('ws.ssh') }}
+        </button>
+      </div>
+      <div v-show="session.mode === 'sftp'" ref="explorers" class="explorers">
         <template v-for="(pane, index) in session.panes" :key="pane.id">
           <div v-if="index > 0" class="pane-rz" @mousedown="resizePanes"></div>
           <ExplorerPane

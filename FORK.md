@@ -2,7 +2,8 @@
 
 Local fork of https://github.com/pickywawa/cyberdog (MIT). Added: opt-in
 remembered key passphrases, sealed local configuration, sandbox/IPC
-hardening and auto-lock (below).
+hardening, separate SSH/SFTP sections, a slow-network accelerator
+and extra colour themes (below).
 
 ## What changed (keep this list current; it is the whole diff)
 
@@ -41,8 +42,19 @@ hardening and auto-lock (below).
 - Sandbox/IPC: `app.enableSandbox()`, hardened `webPreferences`
   (sandbox, contextIsolation, no nodeIntegration), IPC accepted only from
   the main window's main frame.
-- Auto-lock: screen lock/suspend clears key passphrases from memory;
-  remembered ones reload on unlock/resume. Open SSH sessions are untouched.
+- No auto-lock (removed in 2.4.0 at the owner's request): remembered
+  passphrases load at start and stay for the session, like Termius.
+- SSH / SFTP sections (2.4.0): a server tab has separate SFTP and SSH
+  sections (segmented switch; SSH is full-height), and each server row has
+  explicit SFTP and SSH buttons. One multiplexed connection underneath.
+- Slow-network accelerator (2.4.0, Settings > Servers, off by default):
+  SSH compression (zlib@openssh.com), fast AEAD ciphers first, TCP_NODELAY,
+  5s keepalives tolerating 6 misses, 30s handshake timeout. Applies to new
+  connections. Compression helps text/listings, not compressed files.
+- Colour themes (2.4.0): rose, peach, ocean, nord, solarized, mono added.
+- Host key confirmation (2.4.0): first connect shows the SHA-256 fingerprint
+  and asks before trusting/saving; changed keys are refused. Agent forwarding
+  stays off by default (per-server opt-in only, as upstream).
 - `test/unit/main/config-crypto.test.ts` (new): seal/open, tamper and
   wrong-place refusal, identity persistence, fail-closed stores.
 

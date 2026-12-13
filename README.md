@@ -528,6 +528,14 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
+### 2.4.0
+
+- **SSH and SFTP are separate sections**: a server tab switches between its SFTP files and a full-height SSH terminal, and each server in the sidebar has explicit SFTP and SSH buttons.
+- **Slow-network accelerator** (Settings › Servers): SSH compression, fast ciphers, TCP_NODELAY and patient keepalives for slow or high-latency links.
+- **Six new colour themes**: Rose, Peach, Ocean, Nord, Solarized and Mono.
+- **Host key confirmation**: the first connection to a server shows its SHA-256 fingerprint and asks before trusting it; a changed key is refused. Agent forwarding stays off unless enabled per server.
+- Remembered key passphrases no longer auto-lock on screen lock or sleep.
+
 ### 2.2.0
 
 - **Search in the terminal**: ⌘F (Ctrl+Shift+F on Windows and Linux) searches what a terminal displayed, every match highlighted as you type. The number of lines each terminal keeps is set in Settings › Terminal.

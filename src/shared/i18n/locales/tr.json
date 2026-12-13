@@ -1634,5 +1634,21 @@
   "settings.tab.terminal": "Terminal",
   "settings.desc.terminal": "Terminallerin geri kaydırma için tuttuğu satırlar ve günlükleri.",
   "keys.remember_passphrase": "Remember in the system keychain",
-  "keys.forget_passphrases": "Forget remembered passphrases"
+  "keys.forget_passphrases": "Forget remembered passphrases",
+  "theme.rose": "Rose",
+  "theme.peach": "Peach",
+  "theme.ocean": "Ocean",
+  "theme.nord": "Nord",
+  "theme.solarized": "Solarized",
+  "theme.mono": "Mono",
+  "settings.slow_network": "Slow-network accelerator",
+  "settings.slow_network_help": "For slow or high-latency links: SSH compression, fast ciphers, TCP_NODELAY and patient keepalives on new connections. SFTP and terminals already share one multiplexed connection. Compression helps text and listings, not already-compressed files.",
+  "srv.sftp": "SFTP files",
+  "srv.ssh": "SSH terminal",
+  "ws.sftp": "SFTP",
+  "ws.ssh": "SSH",
+  "hostkey.title": "Trust this server?",
+  "hostkey.detail": "First connection to {host}.\n\nHost key fingerprint:\n{fingerprint}\n\nCompare it with the fingerprint shown by your server provider or `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server. Trust it only if it matches.",
+  "hostkey.trust": "Trust and connect",
+  "hostkey.refused": "Connection cancelled: the host key was not trusted."
 }

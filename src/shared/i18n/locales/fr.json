@@ -1634,5 +1634,21 @@
   "settings.tab.terminal": "Terminal",
   "settings.desc.terminal": "Les lignes gardées par les terminaux pour remonter, et leurs journaux.",
   "keys.remember_passphrase": "Remember in the system keychain",
-  "keys.forget_passphrases": "Forget remembered passphrases"
+  "keys.forget_passphrases": "Forget remembered passphrases",
+  "theme.rose": "Rose",
+  "theme.peach": "Pêche",
+  "theme.ocean": "Océan",
+  "theme.nord": "Nord",
+  "theme.solarized": "Solarized",
+  "theme.mono": "Mono",
+  "settings.slow_network": "Accélérateur réseau lent",
+  "settings.slow_network_help": "Pour les liens lents : compression SSH, chiffrements rapides, TCP_NODELAY et keepalives patients sur les nouvelles connexions. SFTP et terminaux partagent déjà une connexion multiplexée.",
+  "srv.sftp": "Fichiers SFTP",
+  "srv.ssh": "Terminal SSH",
+  "ws.sftp": "SFTP",
+  "ws.ssh": "SSH",
+  "hostkey.title": "Faire confiance à ce serveur ?",
+  "hostkey.detail": "Première connexion à {host}.\n\nEmpreinte de la clé hôte :\n{fingerprint}\n\nComparez-la avec celle de votre hébergeur. Ne faites confiance que si elle correspond.",
+  "hostkey.trust": "Faire confiance et se connecter",
+  "hostkey.refused": "Connexion annulée : la clé hôte n’a pas été acceptée."
 }
