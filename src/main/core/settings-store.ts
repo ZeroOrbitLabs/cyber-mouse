@@ -168,6 +168,7 @@ export class SettingsStore {
       'notifyLongTasks',
       'slowNetwork',
       'biometricLock',
+      'keepPassphrasesAfterSleep',
     ] as const
     for (const key of keys) if (typeof patch[key] === 'boolean') this.value[key] = patch[key]
     if (typeof patch.autoDownload === 'boolean' && !this.isMas) this.value.autoDownload = patch.autoDownload

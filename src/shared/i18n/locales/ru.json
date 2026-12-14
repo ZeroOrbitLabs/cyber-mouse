@@ -1704,5 +1704,7 @@
   "lock.failed": "Unlock failed. Try again.",
   "btn.quit": "Quit",
   "startup.failed_title": "Cyber Mouse could not start its interface",
-  "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched."
+  "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
+  "settings.keep_passphrases": "Keep key passphrases after sleep/lock",
+  "settings.keep_passphrases_help": "Reload remembered key passphrases from the keychain after the Mac wakes or unlocks, instead of asking again."
 }

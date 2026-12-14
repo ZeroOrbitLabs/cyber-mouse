@@ -24,6 +24,7 @@ export type SettingsDraft = Pick<
   | 'notifyLongTasks'
   | 'slowNetwork'
   | 'biometricLock'
+  | 'keepPassphrasesAfterSleep'
 >
 
 export const draftOf = (settings: Settings): SettingsDraft => ({
@@ -48,6 +49,7 @@ export const draftOf = (settings: Settings): SettingsDraft => ({
   notifyLongTasks: settings.notifyLongTasks !== false,
   slowNetwork: !!settings.slowNetwork,
   biometricLock: !!settings.biometricLock,
+  keepPassphrasesAfterSleep: !!settings.keepPassphrasesAfterSleep,
 })
 
 export const patchOf = (draft: SettingsDraft): SettingsPatch => ({

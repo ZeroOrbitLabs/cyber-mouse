@@ -67,6 +67,8 @@ export interface Settings {
   slowNetwork: boolean
   /** require Touch ID to unlock the app at launch (macOS with Touch ID) */
   biometricLock: boolean
+  /** reload remembered key passphrases after sleep/screen lock instead of asking again */
+  keepPassphrasesAfterSleep: boolean
   serverLaunch: Record<string, LaunchPreferences>
   lastVersion?: string
   installedOn?: string
@@ -100,6 +102,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyLongTasks: true,
   slowNetwork: false,
   biometricLock: false,
+  keepPassphrasesAfterSleep: false,
   serverLaunch: {},
 }
 

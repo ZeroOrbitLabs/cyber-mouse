@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path, { posix } from 'node:path'
-import { shell } from 'electron'
+import { powerMonitor, shell } from 'electron'
 import { utils as sshUtils } from 'ssh2'
 import type { AuthorizedKey, LocalKey, PrivateKeyInfo } from '@shared/ops/types'
 import type { AppContext } from '../../core/app-context'
@@ -133,8 +133,15 @@ export function registerKeys(ctx: AppContext): void {
   const loadRemembered = () => {
     for (const [keyId, passphrase] of passphrases.load()) ctx.ssh.passphrases.set(keyId, passphrase)
   }
-  // remembered passphrases load once at start and stay for the session (no auto-lock)
   loadRemembered()
+  // opt-in: after sleep/screen lock, reload remembered passphrases from the
+  // keychain store (a failed helper/sign attempt may have dropped the
+  // in-memory copy) instead of asking the user again
+  const reloadAfterWake = () => {
+    if (ctx.settings.current.keepPassphrasesAfterSleep === true) loadRemembered()
+  }
+  powerMonitor.on('resume', reloadAfterWake)
+  powerMonitor.on('unlock-screen', reloadAfterWake)
   registerLocalKeys(ctx, store)
   registerServerKeys(ctx, store, passphrases)
 }
