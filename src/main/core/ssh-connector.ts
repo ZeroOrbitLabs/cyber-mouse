@@ -44,7 +44,7 @@ export function slowNetworkOptions(enabled: boolean): {
   keepaliveInterval: number
   keepaliveCountMax: number
   readyTimeout: number
-  algorithms?: { compress: string[]; cipher: string[] }
+  algorithms?: { cipher: string[] }
 } {
   if (!enabled) return { keepaliveInterval: KEEPALIVE, keepaliveCountMax: 3, readyTimeout: READY_TIMEOUT }
   return {
@@ -52,7 +52,7 @@ export function slowNetworkOptions(enabled: boolean): {
     keepaliveCountMax: 12,
     readyTimeout: 30000,
     algorithms: {
-      compress: ['zlib@openssh.com', 'zlib', 'none'],
+      // no compression: zlib@openssh.com delayed compression breaks ssh2 sessions after auth
       cipher: [
         'chacha20-poly1305@openssh.com',
         'aes128-gcm@openssh.com',
@@ -60,8 +60,6 @@ export function slowNetworkOptions(enabled: boolean): {
         'aes128-ctr',
         'aes192-ctr',
         'aes256-ctr',
-        'aes128-gcm',
-        'aes256-gcm',
       ],
     },
   }
