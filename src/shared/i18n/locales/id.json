@@ -1684,5 +1684,8 @@
   "term.clipboard_write": "The server wants to write to your clipboard. Allow it?",
   "term.clipboard_allow": "Allow clipboard write",
   "lock.unlocking": "Unlocking…",
-  "lock.failed": "Unlock failed. Try again."
+  "lock.failed": "Unlock failed. Try again.",
+  "btn.quit": "Quit",
+  "startup.failed_title": "Cyber Mouse could not start its interface",
+  "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched."
 }

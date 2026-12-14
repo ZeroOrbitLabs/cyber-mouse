@@ -9,7 +9,45 @@
     />
   </head>
   <body>
-    <div id="app"></div>
+    <!-- Static fallback: if the module bundle ever fails to load or mount,
+         this stays visible (with a retry from startup-watchdog.js) instead
+         of a silent black window. Vue replaces it on mount. -->
+    <div id="app">
+      <div
+        id="startup-fallback"
+        style="
+          min-height: 100vh;
+          display: grid;
+          place-items: center;
+          background: #16171d;
+          color: #f5f5f5;
+          font-family: -apple-system, system-ui, sans-serif;
+          text-align: center;
+        "
+      >
+        <div>
+          <h1 style="font-size: 20px; font-weight: 600">Cyber Mouse</h1>
+          <p id="startup-status" style="color: #b8b8c8">Starting…</p>
+          <button
+            id="startup-retry"
+            type="button"
+            hidden
+            style="
+              padding: 10px 22px;
+              border: 0;
+              border-radius: 10px;
+              background: #6c5ce7;
+              color: #fff;
+              cursor: pointer;
+              font-size: 15px;
+            "
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    </div>
+    <script src="./startup-watchdog.js"></script>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

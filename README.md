@@ -528,6 +528,12 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
+### 2.5.5
+
+- Fixed: the window could open completely black and empty. Since 2.5.3 the Electron fuse that grants extra file:// privileges is off (a security hardening), but the interface still loaded over file://, so Chromium refused its ES-module script and the UI never mounted. The interface now loads over a dedicated privileged `cyber-mouse://app/` scheme, keeping the fuse off.
+- A startup failure can no longer present as a silent black window: a visible "Starting…" fallback turns into an error message with a Retry button if the interface does not mount, and load/preload/renderer failures show a native dialog with Retry/Quit.
+- Also includes the 2.5.4 fix: the Touch ID / account-password unlock prompt is single-call with a timeout and falls back to the Mac password, and the lock screen always shows its status with a retry button.
+
 ### 2.5.3
 
 - **Encrypted backup is now a standard age file** (`backup.age`, opens with the age CLI): generated multi-word passphrase, size padding, neutral filename, legacy AES backups still import. Imported backups can no longer silently change host-key pins, enable agent forwarding, or add proxy/jump routing — dangerous differences are shown for confirmation and ignored. On a Mac without Touch ID, backup export/import asks for the account password instead.

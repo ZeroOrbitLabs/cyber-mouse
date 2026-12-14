@@ -130,6 +130,49 @@ function protect(ctx: AppContext, win: BrowserWindow): void {
   })
 }
 
+/**
+ * A startup failure must never present as a silent blank window: if the page
+ * fails to load, its preload throws, or the renderer dies, say so in a native
+ * dialog with a retry, and log the cause.
+ */
+function watchLoadFailures(ctx: AppContext, win: BrowserWindow): void {
+  let prompting = false
+  const offerRetry = (detail: string) => {
+    console.error('Cyber Mouse interface failed to start:', detail)
+    if (win.isDestroyed() || prompting) return
+    prompting = true
+    if (!win.isVisible()) win.show()
+    void dialog
+      .showMessageBox(win, {
+        type: 'error',
+        buttons: [ctx.t('btn.retry'), ctx.t('btn.quit')],
+        defaultId: 0,
+        cancelId: 1,
+        message: ctx.t('startup.failed_title'),
+        detail: `${ctx.t('startup.failed_detail')}\n\n${detail}`,
+      })
+      .then(({ response }) => {
+        prompting = false
+        if (win.isDestroyed()) return
+        if (response === 0) void win.loadURL(paths.rendererUrl())
+        else ctx.app.quit()
+      })
+  }
+  win.webContents.on('did-fail-load', (...args) => {
+    const [, code, description, , isMainFrame] = args
+    if (isMainFrame && code !== -3) offerRetry(`${description} (${code})`)
+  })
+  win.webContents.on('preload-error', (_event, preloadPath, error) => {
+    offerRetry(`preload ${path.basename(preloadPath)}: ${error.message}`)
+  })
+  win.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason !== 'clean-exit') offerRetry(`renderer ${details.reason} (${details.exitCode})`)
+  })
+  win.webContents.on('console-message', event => {
+    if (event.level === 'error') console.error('Renderer:', event.message)
+  })
+}
+
 export function createMainWindow(ctx: AppContext, onLoaded: () => void): BrowserWindow {
   const state = new WindowStateFile(path.join(ctx.app.getPath('userData'), 'window-state.json'))
   const saved = state.read()
@@ -137,10 +180,15 @@ export function createMainWindow(ctx: AppContext, onLoaded: () => void): Browser
   trustSender(win.webContents.id)
   ctx.window.attach(win)
   protect(ctx, win)
+  watchLoadFailures(ctx, win)
   win.once('ready-to-show', () => {
     if (saved?.maximized) win.maximize()
     win.show()
   })
+  // never leave the owner staring at nothing if ready-to-show never comes
+  setTimeout(() => {
+    if (!win.isDestroyed() && !win.isVisible()) win.show()
+  }, 10_000).unref()
   state.follow(win)
   win.webContents.once('did-finish-load', onLoaded)
   void win.loadURL(paths.rendererUrl())

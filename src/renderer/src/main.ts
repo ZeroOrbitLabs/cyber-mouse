@@ -17,4 +17,6 @@ addEventListener('drop', event => event.preventDefault())
 const app = createApp(App).use(createPinia()).use(i18nPlugin)
 registerFeatures()
 app.mount('#app')
+// tells the static startup fallback (index.html) the interface is alive
+document.body.dataset.mounted = 'true'
 void startApplication()

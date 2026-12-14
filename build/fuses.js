@@ -1,6 +1,10 @@
 // Electron fuses: harden the shipped binary so a local process cannot run it
 // as Node (ELECTRON_RUN_AS_NODE) with the app's Keychain identity, inject
 // Node options/inspect, or load tampered app code outside the asar.
+// GrantFileProtocolExtraPrivileges stays OFF only because the interface is
+// served over the cyber-mouse:// scheme (src/main/core/app-protocol.ts);
+// loading it from file:// with this fuse off blanks the window (module
+// scripts refused by CORS) — that was the v2.5.3/v2.5.4 black-window bug.
 const path = require('path')
 const { flipFuses, FuseVersion, FuseV1Options } = require('@electron/fuses')
 
