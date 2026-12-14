@@ -2,19 +2,25 @@
 // backup export/import); encryption at rest stays with the keychain / backup
 // passphrase.
 //
-// The app-unlock path deliberately does NOT use Electron's promptTouchID:
-// on macOS that promise can stay unsettled even after the owner confirms
-// (known Electron issue), and chaining it into a second password prompt
-// left the lock screen on "Unlocking…" indefinitely. Instead unlock uses a
-// single system authentication dialog (`osascript … with administrator
-// privileges`), which offers Touch ID when enabled and the account password
-// otherwise, with a hard timeout that kills the prompt process.
+// App unlock uses the bundled native auth helper (native/auth-helper), which
+// asks LocalAuthentication for .deviceOwnerAuthentication: Touch ID when
+// available, macOS account password as the system fallback. Two earlier
+// paths failed on real Macs and must not come back:
+//   - Electron's promptTouchID: its promise can stay unsettled even after
+//     the owner confirms, freezing the lock screen (v2.5.5).
+//   - `osascript … with administrator privileges`: a password-only
+//     "script wants to modify your data" dialog with no Touch ID (v2.5.6).
+// The helper reports its result as an exit code and the main process
+// enforces a hard timeout that kills it, so a stuck prompt always resolves
+// to a visible failure with retry, never an infinite "Unlocking…".
 import { execFile } from 'node:child_process'
-import { systemPreferences } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+import { app, systemPreferences } from 'electron'
 
 export const biometricAvailable = (): boolean => process.platform === 'darwin' && systemPreferences.canPromptTouchID()
 
-/** Hard bound for the system authentication dialog. */
+/** Hard bound for the device-owner authentication prompt. */
 export const AUTH_PROMPT_TIMEOUT_MS = 60_000
 /** Bound for the per-signature Touch ID gate in the key helper. */
 const TOUCH_ID_TIMEOUT_MS = 30_000
@@ -73,34 +79,59 @@ export async function biometricUnlock(reason: string): Promise<boolean> {
   }, TOUCH_ID_TIMEOUT_MS)
 }
 
-/** Single system authentication dialog: Touch ID when enabled for admin
- * authentication, account password otherwise. Bounded: on timeout the
- * osascript process is killed (SIGKILL, so a stuck dialog cannot outlive
- * the bound) and the attempt resolves false. */
-function systemAuthPrompt(reason: string): Promise<boolean> {
-  const prompt = `Cyber Mouse: ${reason.replace(/["\\]/g, '')}`
-  return singleFlight(
-    () =>
-      new Promise<boolean>(resolve => {
-        execFile(
-          '/usr/bin/osascript',
-          ['-e', `do shell script "true" with administrator privileges with prompt "${prompt}"`],
-          { timeout: AUTH_PROMPT_TIMEOUT_MS, killSignal: 'SIGKILL' },
-          error => resolve(!error),
-        )
-      }),
-    // Slightly above the execFile timeout so the kill lands first and the
-    // callback, not the race, decides the result in the normal timeout path.
-    AUTH_PROMPT_TIMEOUT_MS + 5_000,
-  )
+/** Where the auth helper binary lives: app Resources when packaged, the
+ * native/auth-helper folder in development. */
+export function authHelperBinaryPath(resourcesPath: string, appPath: string): string {
+  const packaged = path.join(resourcesPath, 'auth-helper')
+  if (fs.existsSync(packaged)) return packaged
+  return path.join(appPath, 'native', 'auth-helper', 'auth-helper')
+}
+
+function resolveAuthHelper(): string {
+  return authHelperBinaryPath(process.resourcesPath ?? '', app.getAppPath())
+}
+
+/** True when the lock screen can actually authenticate on this Mac: the
+ * bundled helper is present (it offers Touch ID or the account password).
+ * Unlike biometricAvailable this does not require Touch ID hardware. */
+export function deviceOwnerAuthAvailable(): boolean {
+  return process.platform === 'darwin' && fs.existsSync(resolveAuthHelper())
+}
+
+/** Map the helper's exit code to an unlock decision. 0 = authenticated,
+ * 2 = device-owner authentication unavailable on this Mac (no Touch ID and
+ * no account password): resolve true so the owner is never locked out of
+ * their own app by a machine that cannot authenticate anyone. Everything
+ * else (cancelled, failed, killed, spawn error) is a denial. */
+export function authHelperExitDecision(code: number | null): boolean {
+  return code === 0 || code === 2
+}
+
+/** Run the native helper once. Bounded: on timeout the helper is killed
+ * (SIGKILL, so a stuck prompt cannot outlive the bound) and the attempt
+ * resolves false. A missing helper is a denial, not a silent pass: the
+ * packaged build must ship it (afterPack fails the build otherwise). */
+export function runAuthHelper(helperPath: string, reason: string, timeoutMs: number): Promise<boolean> {
+  return new Promise<boolean>(resolve => {
+    execFile(helperPath, ['--reason', reason], { timeout: timeoutMs, killSignal: 'SIGKILL' }, error => {
+      if (!error) return resolve(true)
+      const code = typeof error.code === 'number' ? error.code : null
+      resolve(authHelperExitDecision(code))
+    })
+  })
 }
 
 /**
  * Device-owner authentication for app unlock and backup export/import:
- * one bounded system dialog on macOS. Other platforms keep the previous
- * behaviour (no OS prompt available here).
+ * native LocalAuthentication via the bundled helper on macOS. Other
+ * platforms keep the previous behaviour (no OS prompt available here).
  */
 export async function deviceOwnerUnlock(reason: string): Promise<boolean> {
   if (process.platform !== 'darwin') return true
-  return systemAuthPrompt(reason)
+  return singleFlight(
+    () => runAuthHelper(resolveAuthHelper(), reason, AUTH_PROMPT_TIMEOUT_MS),
+    // Slightly above the execFile timeout so the kill lands first and the
+    // callback, not the race, decides the result in the normal timeout path.
+    AUTH_PROMPT_TIMEOUT_MS + 5_000,
+  )
 }

@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
+  app: { getAppPath: () => '/nonexistent' },
   systemPreferences: { canPromptTouchID: () => false, promptTouchID: vi.fn() },
 }))
 
-import { singleFlight, withTimeout } from '../../../src/main/core/biometric'
+import { authHelperExitDecision, runAuthHelper, singleFlight, withTimeout } from '../../../src/main/core/biometric'
 
 describe('biometric prompt bounds', () => {
   afterEach(() => {
@@ -45,5 +46,32 @@ describe('biometric prompt bounds', () => {
         throw new Error('prompt failed')
       }, 1_000),
     ).resolves.toBe(false)
+  })
+})
+
+describe('auth helper exit mapping', () => {
+  it('authenticated and unavailable pass; cancel/fail/kill deny', () => {
+    expect(authHelperExitDecision(0)).toBe(true)
+    expect(authHelperExitDecision(2)).toBe(true)
+    expect(authHelperExitDecision(1)).toBe(false)
+    expect(authHelperExitDecision(3)).toBe(false)
+    expect(authHelperExitDecision(null)).toBe(false)
+  })
+
+  it('runAuthHelper resolves from the helper exit code', async () => {
+    await expect(runAuthHelper(process.execPath, 'x', 5_000)).resolves.toBe(false)
+  })
+
+  it('runAuthHelper kills a stuck helper at the timeout and denies', async () => {
+    const started = Date.now()
+    // node with an unknown flag exits fast; use a sleeping script instead
+    const { writeFileSync, mkdtempSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const dir = mkdtempSync(join(tmpdir(), 'auth-helper-'))
+    const script = join(dir, 'stuck.sh')
+    writeFileSync(script, '#!/bin/sh\nsleep 30\n', { mode: 0o755 })
+    await expect(runAuthHelper(script, 'Unlock', 300)).resolves.toBe(false)
+    expect(Date.now() - started).toBeLessThan(5_000)
   })
 })

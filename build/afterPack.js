@@ -49,12 +49,39 @@ function buildKeyHelper(ctx) {
   fs.chmodSync(destination, 0o755)
 }
 
+// Build the Swift device-owner auth helper (native/auth-helper, native
+// LocalAuthentication: Touch ID with account-password fallback) and place
+// it in Contents/Resources/auth-helper. Unlike the key helper this one is
+// NOT optional: without it the lock screen cannot authenticate, so a build
+// failure fails the release instead of shipping a broken unlock.
+function buildAuthHelper(ctx) {
+  const source = path.join(__dirname, '..', 'native', 'auth-helper', 'main.swift')
+  const resources = path.join(ctx.appOutDir, `${ctx.packager.appInfo.productFilename}.app`, 'Contents', 'Resources')
+  const destination = path.join(resources, 'auth-helper')
+  const targets = ctx.appOutDir.endsWith('-temp')
+    ? [ctx.arch === 3 || ctx.arch === 'arm64' ? 'arm64-apple-macosx11.0' : 'x86_64-apple-macosx11.0']
+    : ['arm64-apple-macosx11.0', 'x86_64-apple-macosx11.0']
+  fs.mkdirSync(resources, { recursive: true })
+  const built = targets.map(target => {
+    const out = path.join(resources, `auth-helper.${target.split('-')[0]}`)
+    execFileSync('swiftc', ['-O', '-target', target, source, '-o', out], { stdio: 'inherit' })
+    return out
+  })
+  if (built.length === 1) fs.renameSync(built[0], destination)
+  else {
+    execFileSync('lipo', ['-create', ...built, '-output', destination], { stdio: 'inherit' })
+    for (const out of built) fs.rmSync(out)
+  }
+  fs.chmodSync(destination, 0o755)
+}
+
 exports.default = async ctx => {
   // fuses first (every platform, every universal slice): flipping changes the
   // binary, so it must happen before signing
   await applyFuses(ctx)
   if (ctx.electronPlatformName !== 'darwin') return
   buildKeyHelper(ctx)
+  buildAuthHelper(ctx)
   // Release builds pass a real Developer ID identity (dist:mac:signed): electron-builder signs and notarizes them.
   if (ctx.packager.platformSpecificBuildOptions?.identity) return
   // Universal builds pack x64/arm64 into *-temp dirs, merge them, then call

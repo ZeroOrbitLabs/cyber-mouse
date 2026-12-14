@@ -528,6 +528,10 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
+### 2.5.7
+
+- Fixed: app unlock (and backup export/import) now uses native macOS LocalAuthentication via a small bundled helper — Touch ID with the account password as fallback. This replaces the 2.5.6 system dialog, which asked for an administrator password with a scary 'script wants to modify your data' warning and no Touch ID. The prompt is still bounded by a hard 60-second timeout and the lock screen fails visibly with retry instead of hanging.
+
 ### 2.5.6
 
 - Fixed: the lock screen could stay on "Unlocking…" forever after Touch ID was confirmed. Electron's Touch ID prompt can leave its promise unsettled on macOS, so app unlock (and backup export/import) now uses a single bounded system authentication dialog — Touch ID when enabled, account password otherwise — that is killed at a hard 60-second timeout instead of hanging.

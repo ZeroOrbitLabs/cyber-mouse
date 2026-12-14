@@ -6,7 +6,7 @@ import path from 'node:path'
 import { dialog, ipcMain } from 'electron'
 import type { ServerDraft } from '@shared/servers/types'
 import type { AppContext } from '../../core/app-context'
-import { biometricAvailable, deviceOwnerUnlock } from '../../core/biometric'
+import { deviceOwnerAuthAvailable, deviceOwnerUnlock } from '../../core/biometric'
 import { keychainAvailable } from '../../core/secrets'
 import { audit } from '../../core/audit-log'
 import { handle } from '../../core/ipc'
@@ -204,7 +204,8 @@ export function registerConfigTransfer(ctx: AppContext): void {
   handle('config:import', () => importConfiguration(ctx))
   handle('backup:export-encrypted', passphrase => exportEncryptedBackup(ctx, passphrase))
   handle('backup:import-encrypted', passphrase => importEncryptedBackup(ctx, passphrase))
-  handle('security:biometric-available', () => biometricAvailable())
+  // lock-screen availability: native helper present (Touch ID or account password)
+  handle('security:biometric-available', () => deviceOwnerAuthAvailable())
   handle('security:storage-status', () => ({
     keychain: keychainAvailable(),
     customFolder: !!ctx.settings.current.configPath.trim(),

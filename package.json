@@ -1,7 +1,7 @@
 {
   "name": "cyber-mouse",
   "productName": "Cyber Mouse",
-  "version": "2.5.6",
+  "version": "2.5.7",
   "description": "A modern SFTP explorer, terminal and server-health dashboard for your SSH servers (macOS, Windows & Linux).",
   "main": "out/main/index.js",
   "scripts": {
@@ -35,7 +35,7 @@
   "build": {
     "appId": "online.zero-orbit.cyber-mouse",
     "productName": "Cyber Mouse",
-    "copyright": "Copyright \u00a9 pickywawa",
+    "copyright": "Copyright © pickywawa",
     "artifactName": "CyberMouse-${version}-${os}-${arch}.${ext}",
     "npmRebuild": false,
     "files": [

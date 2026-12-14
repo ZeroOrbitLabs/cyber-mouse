@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.5.7",
+    "date": "2026-12-14",
+    "notes": [
+      "Fixed: app unlock (and backup export/import) now uses native macOS LocalAuthentication via a small bundled helper — Touch ID with the account password as fallback. This replaces the 2.5.6 system dialog, which asked for an administrator password with a scary 'script wants to modify your data' warning and no Touch ID. The prompt is still bounded by a hard 60-second timeout and the lock screen fails visibly with retry instead of hanging."
+    ]
+  },
+  {
     "version": "2.5.6",
     "date": "2026-12-14",
     "notes": [
