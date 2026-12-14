@@ -4,6 +4,14 @@
 // even if the main-process prompt or IPC never settles: the attempt fails
 // visibly and the owner can retry. A late success from a timed-out attempt
 // is ignored so it cannot flip the state behind the retry button.
+//
+// The state MUST be created reactive here, inside createAppLock: attempt()
+// writes through this same object, so every transition (unlocking, success,
+// failure, timeout) notifies Vue effects/rendering. Wrapping the raw object
+// in reactive() at the call site instead left attempt()'s writes invisible
+// to the UI — the lock screen stayed on "Unlocking…" forever (v2.5.5-2.5.7).
+import { reactive } from 'vue'
+
 export interface AppLockState {
   locked: boolean
   unlocking: boolean
@@ -14,7 +22,7 @@ export interface AppLockState {
 export const UNLOCK_TIMEOUT_MS = 75_000
 
 export function createAppLock(unlock: () => Promise<boolean>, timeoutMs: number = UNLOCK_TIMEOUT_MS) {
-  const state: AppLockState = { locked: false, unlocking: false, failed: false }
+  const state = reactive<AppLockState>({ locked: false, unlocking: false, failed: false })
   let pending: Promise<boolean> | null = null
   let generation = 0
 

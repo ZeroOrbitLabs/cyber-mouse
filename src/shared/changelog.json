@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.5.8",
+    "date": "2026-12-14",
+    "notes": [
+      "Fixed the real root cause of the unlock hang: the lock-screen state was not reactive where the unlock attempt writes it, so after Touch ID (or password, or timeout) succeeded the UI never re-rendered and stayed on \"Unlocking…\". The state is now reactive at its source, with regression tests proving success, failure, and timeout transitions reach the UI."
+    ]
+  },
+  {
     "version": "2.5.7",
     "date": "2026-12-14",
     "notes": [

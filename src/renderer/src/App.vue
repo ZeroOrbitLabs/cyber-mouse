@@ -7,7 +7,7 @@ import ToastHost from './ui/ToastHost.vue'
 import AppSidebar from './layout/AppSidebar.vue'
 import EmptyState from './layout/EmptyState.vue'
 import { headerButtons } from './layout/header-buttons'
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { t } from './i18n'
 import { api } from './services/api'
 import { useSettings } from './features/settings/settings-store'
@@ -18,7 +18,9 @@ import { createAppLock } from './features/security/app-lock'
 const tabs = useTabs()
 const settingsStore = useSettings()
 const lock = createAppLock(() => api.invoke('security:unlock'))
-const lockState = reactive(lock.state)
+// lock.state is already reactive (created inside createAppLock); wrapping it
+// again here would hide attempt()'s own writes from the template.
+const lockState = lock.state
 const plaintextConfig = ref(false)
 
 async function unlock(): Promise<void> {
