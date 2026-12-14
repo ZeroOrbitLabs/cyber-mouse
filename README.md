@@ -528,6 +528,11 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
+### 2.5.6
+
+- Fixed: the lock screen could stay on "Unlocking…" forever after Touch ID was confirmed. Electron's Touch ID prompt can leave its promise unsettled on macOS, so app unlock (and backup export/import) now uses a single bounded system authentication dialog — Touch ID when enabled, account password otherwise — that is killed at a hard 60-second timeout instead of hanging.
+- The lock screen itself now has a hard timeout: if an unlock attempt never settles, it fails visibly with the retry button instead of spinning forever.
+
 ### 2.5.5
 
 - Fixed: the window could open completely black and empty. Since 2.5.3 the Electron fuse that grants extra file:// privileges is off (a security hardening), but the interface still loaded over file://, so Chromium refused its ES-module script and the UI never mounted. The interface now loads over a dedicated privileged `cyber-mouse://app/` scheme, keeping the fuse off.
