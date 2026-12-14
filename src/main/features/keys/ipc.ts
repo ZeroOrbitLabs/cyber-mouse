@@ -111,7 +111,8 @@ function registerServerKeys(ctx: AppContext, store: KeyStore, passphrases: Passp
       // unticking only means "do not save this one": a remembered passphrase
       // is never deleted by unlocking (that cleared it on every launch);
       // forgetting is the explicit keys:forget-passphrases action
-      if (remember === true) passphrases.save(keyId, passphrase)
+      if (remember === true || ctx.settings.current.keepPassphrasesAfterSleep === true)
+        passphrases.save(keyId, passphrase)
     } catch {
       // remembering is best-effort: a keychain or disk failure must not fail the unlock
     }
