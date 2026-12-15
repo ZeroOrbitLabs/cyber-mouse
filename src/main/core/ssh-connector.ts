@@ -44,7 +44,7 @@ export function slowNetworkOptions(enabled: boolean): {
   keepaliveInterval: number
   keepaliveCountMax: number
   readyTimeout: number
-  algorithms?: { cipher: string[] }
+  algorithms?: { cipher: string[]; compress: string[]; kex: string[] }
 } {
   if (!enabled) return { keepaliveInterval: KEEPALIVE, keepaliveCountMax: 3, readyTimeout: READY_TIMEOUT }
   return {
@@ -52,7 +52,10 @@ export function slowNetworkOptions(enabled: boolean): {
     keepaliveCountMax: 12,
     readyTimeout: 30000,
     algorithms: {
-      // no compression: zlib@openssh.com delayed compression breaks ssh2 sessions after auth
+      // plain zlib only: delayed zlib@openssh.com breaks ssh2 after auth.
+      // Lightweight kex avoids multi-KB hybrid/PQ handshake flights on lossy links.
+      compress: ['zlib', 'none'],
+      kex: ['curve25519-sha256', 'curve25519-sha256@libssh.org', 'ecdh-sha2-nistp256'],
       cipher: [
         'chacha20-poly1305@openssh.com',
         'aes128-gcm@openssh.com',

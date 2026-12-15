@@ -113,8 +113,10 @@ function registerServerKeys(ctx: AppContext, store: KeyStore, passphrases: Passp
       // forgetting is the explicit keys:forget-passphrases action
       if (remember === true || ctx.settings.current.keepPassphrasesAfterSleep === true)
         passphrases.save(keyId, passphrase)
-    } catch {
-      // remembering is best-effort: a keychain or disk failure must not fail the unlock
+    } catch (error) {
+      // Do not hide this: silently failing here looked exactly like the
+      // passphrase being forgotten after sleep/restart.
+      throw new Error('passphrase_remember_failed: ' + (error as Error).message)
     }
   })
   handle('keys:forget-passphrases', () => {
@@ -123,6 +125,8 @@ function registerServerKeys(ctx: AppContext, store: KeyStore, passphrases: Passp
   })
 }
 
+let persistInMemory: (() => void) | undefined
+export function persistRememberedPassphrases(): void { persistInMemory?.() }
 export function registerKeys(ctx: AppContext): void {
   // keys made or imported by Cyber Mouse: the files in ~/.ssh/cyberdog, their names in userData
   const store: KeyStore = () =>
@@ -135,6 +139,10 @@ export function registerKeys(ctx: AppContext): void {
     for (const [keyId, passphrase] of passphrases.load()) ctx.ssh.passphrases.set(keyId, passphrase)
   }
   loadRemembered()
+  persistInMemory = () => {
+    if (ctx.settings.current.keepPassphrasesAfterSleep !== true) return
+    for (const [keyId, passphrase] of ctx.ssh.passphrases) passphrases.save(keyId, passphrase)
+  }
   // opt-in: after sleep/screen lock, reload remembered passphrases from the
   // keychain store (a failed helper/sign attempt may have dropped the
   // in-memory copy) instead of asking the user again

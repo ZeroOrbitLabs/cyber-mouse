@@ -13,7 +13,8 @@ describe('slowNetworkOptions', () => {
 
   it('on: no compression (breaks ssh2 after auth), fast ciphers, patient keepalives', () => {
     const options = slowNetworkOptions(true)
-    expect(options.algorithms).not.toHaveProperty('compress')
+    expect(options.algorithms?.compress).toEqual(['zlib', 'none'])
+    expect(options.algorithms?.kex[0]).toBe('curve25519-sha256')
     expect(options.algorithms?.cipher[0]).toBe('chacha20-poly1305@openssh.com')
     expect(options.keepaliveInterval).toBeLessThan(15000)
     expect(options.keepaliveInterval * options.keepaliveCountMax).toBeGreaterThan(45000)

@@ -9,6 +9,7 @@ import * as configPath from '../../core/config-path'
 import { handle, listen } from '../../core/ipc'
 import { isWebUrl, safeOpenExternal } from '../../core/open-external'
 import * as sessionState from '../../core/session-state'
+import { persistRememberedPassphrases } from '../keys/ipc'
 
 export interface SettingsHooks {
   /** the configuration folder changed: everything is read again from the new one */
@@ -46,6 +47,7 @@ function registerSettings(ctx: AppContext, hooks: SettingsHooks): void {
     if (patch.restoreConnections === false) forgetSession(ctx)
     if (!platform.isMas && 'configPath' in patch) changeConfigPath(ctx, patch, previousRoot, hooks)
     hooks.applied()
+    persistRememberedPassphrases()
     settings.save()
     applyNativeTheme(settings.current.theme)
     return settings.current
