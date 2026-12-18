@@ -157,3 +157,33 @@ it('prefers mlkem768x25519-sha256 and keeps post-quantum host keys last', async 
   expect(DEFAULT_KEX[0]).toBe('mlkem768x25519-sha256')
   expect(DEFAULT_SERVER_HOST_KEY.at(-1)).toBe('ssh-mldsa44-ed25519')
 })
+
+it('strict post-quantum mode offers only mlkem768x25519-sha256', async () => {
+  const { strictPostQuantumAlgorithms } = await import('../../../src/main/core/ssh-connector')
+  expect(strictPostQuantumAlgorithms()).toEqual({ kex: ['mlkem768x25519-sha256'] })
+  // a classical-only server cannot negotiate with a strict client
+  const host = utils.generateKeyPairSync('ed25519')
+  const server = new Server({ hostKeys: [host.private], algorithms: { kex: ['curve25519-sha256'] } } as never, client =>
+    client.on('error', () => {}),
+  )
+  server.on('error', () => {})
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const client = new Client()
+    const error = await new Promise<Error>(resolve => {
+      client.once('error', resolve)
+      client.once('ready', () => resolve(new Error('connected')))
+      client.connect({
+        host: '127.0.0.1',
+        port: (server.address() as { port: number }).port,
+        username: 'cyberdog',
+        algorithms: strictPostQuantumAlgorithms(),
+        hostVerifier: () => true,
+      } as unknown as Parameters<Client['connect']>[0])
+    })
+    expect(error.message).not.toBe('connected')
+    expect(error.message).toMatch(/key exchange|kex/i)
+  } finally {
+    await new Promise(resolve => server.close(resolve))
+  }
+})

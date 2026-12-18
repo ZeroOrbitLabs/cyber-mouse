@@ -7,8 +7,6 @@ import type {
   ChmodScope,
   CommandOutput,
   DirectoryListing,
-  EditorReadResult,
-  EditorWriteResult,
   FileAttributes,
   OpenedConnection,
   Ownership,
@@ -62,13 +60,11 @@ import type {
   ServerPatch,
 } from '../servers/types'
 import type {
-  Changelog,
   ConfigStatus,
   ExternalApp,
   SessionTab,
   Settings,
   SettingsPatch,
-  UpdateState,
 } from '../settings/types'
 import type {
   ConflictAnswer,
@@ -79,12 +75,10 @@ import type {
   SyncPairDraft,
   SyncPairView,
   TransferOptions,
-  TransferPriority,
   TransferView,
 } from '../transfers/types'
 import type { ObservedSnapshot, ProcessIdentity } from '../processes/processes'
 import type {
-  AccountState,
   BastionChallenge,
   ImportPreview,
   ImportResult,
@@ -93,8 +87,6 @@ import type {
   TunnelDraft,
   TunnelList,
   TunnelStatus,
-  VaultConnectorInfo,
-  VaultItem,
 } from '../workspace/types'
 
 export type ConfigCatalog = { groups: Group[]; servers: PublicServer[]; actions: QuickAction[]; paths: SavedPath[] }
@@ -104,10 +96,6 @@ export interface InvokeContract {
   // application
   'app:version': () => string
   'app:downloads': () => string
-  'app:changelog': () => Changelog
-  'app:update:status': () => UpdateState
-  'app:update:action': () => void
-  'app:update:download': () => void
   'apps:list': () => ExternalApp[]
   'apps:pick': () => string | undefined
   'link:open': (url: string) => void
@@ -131,11 +119,6 @@ export interface InvokeContract {
   'paths:list': () => SavedPath[]
   'paths:save': (draft: AssetDraft & { path?: string; serverId?: string }) => SavedPath[]
   'paths:delete': (id: string) => SavedPath[]
-  'actions:list': () => QuickAction[]
-  'actions:save': (draft: AssetDraft & { script?: string; serverId?: string }) => QuickAction[]
-  'actions:delete': (id: string) => QuickAction[]
-  'actions:exportZip': () => { path: string; count: number } | null
-  'actions:importZip': () => { actions: QuickAction[]; added: number } | null
   /** a shared action is sent by id with the script reviewed: the main process checks it did not change */
   'action:run': (
     connId: string,
@@ -143,9 +126,6 @@ export interface InvokeContract {
     vars?: ActionVars,
   ) => ActionRun
   // configuration bundles and imports
-  'config:catalog': () => ConfigCatalog
-  'config:export': (selection: Payload) => { path: string; count: number } | null
-  'config:import': () => (ConfigCatalog & { added: Record<string, number>; skipped: number }) | null
   /** age-encrypted full backup (secrets included), device-owner gated on macOS */
   'backup:export-encrypted': (passphrase: string) => { path: string; count: number } | null
   'backup:import-encrypted': (
@@ -185,29 +165,8 @@ export interface InvokeContract {
   'files:chmod-recursive': (connId: string, root: string, mode: string, scope: ChmodScope, owner: number | null) => void
   'search:find': (connId: string, base: string, query: string, scope: 'here' | 'all') => SearchHit[]
   'drag:prepare': (connId: string, paths: string[]) => string[]
-  // built-in editor
-  'editor:read': (connId: string, path: string) => EditorReadResult
-  'editor:write': (
-    connId: string,
-    path: string,
-    text: string,
-    encoding: string,
-    seen: number,
-    force?: boolean,
-  ) => EditorWriteResult
-  'editor:config': (connId: string, path: string, profileId: string, action: string) => CommandOutput
   // transfers and synchronized folders
-  'transfers:list': () => TransferView[]
-  'transfers:cancel': (id: string) => void
-  'transfers:pause': (id: string) => void
-  'transfers:resume': (id: string) => boolean
-  'transfers:retry-failed': () => void
-  'transfers:start-all': () => void
-  'transfers:priority': (id: string, priority: TransferPriority) => void
-  'transfers:move': (id: string, delta: number) => void
-  'transfers:clear': (id?: string) => TransferView[]
   'transfer:conflict-answer': (id: string, answer: ConflictAnswer) => void
-  'transfer:copyToServer': (connId: string, paths: string[], serverId: string, dir: string) => boolean
   'sync:list': (serverId?: string) => SyncPairView[]
   'sync:pick-local': (current?: string) => string | null
   'sync:save': (pair: SyncPairDraft) => SyncPairView
@@ -280,31 +239,11 @@ export interface InvokeContract {
   'tunnels:start': (id: string) => TunnelStatus
   'tunnels:stop': (id: string) => TunnelStatus[]
   // account, teams, vaults, bastions, invitations (workspace extension)
-  'account:sign-in': (value: Payload) => AccountState
-  'account:sign-up': (value: Payload) => AccountState
-  'account:verify-code': (value: Payload) => AccountState
-  'account:resend-code': () => AccountState
-  'account:cancel-pending': () => AccountState
-  'account:sign-out': () => AccountState
-  'account:delete': () => AccountState
-  'teams:status': () => Payload
-  'teams:refresh': () => Payload
-  'teams:action': (action: string, payload?: Payload) => Payload
-  'vaults:list': () => VaultConnectorInfo[]
-  'vaults:save': (value: Payload) => Payload
-  'vaults:remove': (id: string) => Payload
-  'vaults:unlock': (id: string, token?: string) => Payload
-  'vaults:lock': (id: string) => Payload
-  'vaults:browse': (id: string) => VaultItem[]
-  'vaults:preview': (id: string, itemId: string) => Payload
-  'vaults:pin': (value: Payload) => PublicServer[]
-  'vaults:unpin': (id: string) => PublicServer[]
   'bastions:test': (draft: Payload, attemptId: string) => Payload
   'bastions:respond': (id: string, value: unknown) => void
   'bastions:cancel': (id: string) => void
   'bastions:cancel-server': (serverId: string) => void
   'bastions:forget-trust': (id: string, confirmation: unknown) => Payload
-  'invite:take': () => string | null
 }
 
 /** One-way messages from the interface: ipcRenderer.send(channel, ...args). */
@@ -319,7 +258,6 @@ export interface SendContract {
 /** Messages from the main process: webContents.send(channel, ...args). */
 export interface EventContract {
   toast: (message: string, error?: boolean, ms?: number) => void
-  'app:update': (state: UpdateState) => void
   'app:open-settings': () => void
   'app:shortcuts': () => void
   'conn:closed': (connId: string) => void
@@ -333,9 +271,6 @@ export interface EventContract {
   'log:end': (streamId: string, code: number | null) => void
   'servers:changed': (servers: PublicServer[]) => void
   'shared:changed': (assets: Payload) => void
-  'teams:changed': (state: Payload) => void
-  'vaults:changed': () => void
-  'invite:received': (link: string) => void
   'tunnels:state': (state: TunnelStatus) => void
   'bastions:challenge': (challenge: BastionChallenge) => void
   'bastions:challenge-closed': (challenge: { id: string }) => void

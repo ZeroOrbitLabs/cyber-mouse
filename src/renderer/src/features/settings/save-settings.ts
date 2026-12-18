@@ -4,7 +4,6 @@ import { t } from '../../i18n'
 import { api } from '../../services/api'
 import { confirmChoice } from '../../ui/dialogs/ask'
 import { toastError } from '../../ui/toast'
-import { useQuickActions } from '../actions/actions-store'
 import { useSavedPaths } from '../explorer/saved-paths-store'
 import { useServers } from '../servers/servers-store'
 import type { Settings } from '@shared/settings/types'
@@ -21,7 +20,6 @@ export function reloadWithConfiguration(reload: () => Promise<void>): void {
 async function reloadConfiguration(): Promise<void> {
   await Promise.all([
     useServers().load(),
-    useQuickActions().load(),
     useSavedPaths().load(),
     ...configurationReloads.map(reload => reload()),
   ])

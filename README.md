@@ -6,7 +6,7 @@
 
 **Your SSH servers, one window: files, terminal and server tools side by side.**
 
-![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-5b6cff)
+![Platform](https://img.shields.io/badge/platform-macOS%20universal-5b6cff)
 [![License](https://img.shields.io/badge/license-MIT-2fbf71)](LICENSE)
 
 </div>
@@ -14,9 +14,10 @@
 > **Cyber Mouse** is a fork of [Cyberdog](https://github.com/pickywawa/cyberdog)
 > by pickywawa, used under the MIT license (see [LICENSE](LICENSE)).
 > All credit for the original application goes to the Cyberdog project.
-> This fork adds one feature: opt-in remembered SSH key passphrases stored
-> encrypted in the system keychain (see [FORK.md](FORK.md)), plus the
-> Cyber Mouse name and logo. The local configuration folder is still named
+> This fork stores remembered SSH key passphrases permanently, encrypted in
+> the macOS Keychain (see [FORK.md](FORK.md)), plus the Cyber Mouse name and
+> logo. This fork publishes **macOS universal builds only** (one DMG/ZIP for
+> Apple Silicon and Intel, no per-architecture, Linux, or Windows builds). The local configuration folder is still named
 > `Cyberdog` so existing setups keep working.
 
 ## Why Cyber Mouse?
@@ -382,7 +383,7 @@ Reach servers that are only visible from a bastion, without opening a terminal o
 
 ## Install
 
-Download the latest installer from the **[Releases page](https://github.com/pickywawa/cyberdog/releases/latest)**.
+Download the latest macOS universal build from the **[Releases page](https://github.com/ZeroOrbitLabs/cyber-mouse/releases)**. See [CHANGELOG.md](CHANGELOG.md) for every change and bug fix.
 
 Cyber Mouse shows its version beside the logo and highlights new versions with an animated **New** badge: click it to install the update and restart the app. With **Install updates automatically** (Settings › Updates), Cyber Mouse downloads new versions in the background and installs them the next time you quit it. This works with the Windows installer, the macOS app (in a folder you can write to, such as Applications) and the AppImage. The .deb package installs on click, after asking for the administrator password. The other copies (portable Windows build, a macOS app you cannot replace, other Linux packages) download the release package instead: on macOS, Cyber Mouse offers to open the DMG and quit so you can drag the update into Applications.
 
@@ -394,7 +395,7 @@ With [Homebrew](https://github.com/pickywawa/homebrew-cyberdog): `brew install -
 
 Or by hand:
 
-1. Download `Cyber Mouse-<version>-mac-arm64.dmg` (Apple Silicon: M1/M2/M3/M4) or `Cyber Mouse-<version>-mac-x64.dmg` (Intel).
+1. Download the single universal DMG (`*universal*.dmg`); it runs on both Apple Silicon and Intel Macs.
 2. Open the `.dmg` and drag **Cyber Mouse** to **Applications**.
 3. Since 1.10.1 the app is signed with an Apple Developer ID certificate and **notarized**: it opens like any other Mac app. Versions before 1.10.1 are not notarized, so macOS may block them: **right-click → Open → Open**, or run once:
    ```sh
@@ -526,11 +527,33 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 ## Release notes
 
-Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
+Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. 
+
+### 2.5.16
+
+- Removed Behavior, Options and Need help from the server editor; stored values are preserved but no longer editable there.
+- Removed Import/Export configuration from the welcome screen and sidebar.
+- Removed the VS Code SSH config import source.
+- Existing servers, keys and remembered passphrases are untouched.
+
+### 2.5.15
+
+- **Strict post-quantum key exchange** (Settings, off by default): when on, connections offer only `mlkem768x25519-sha256` and fail with a clear error on servers without it, instead of falling back to classical key exchange. Off keeps the previous prefer-post-quantum behavior.
+- **Removed sign-in/sign-up and cloud accounts**, teams and invitations.
+- **Removed secret vaults.**
+- **Removed the in-app updater** and What's new tab; update by downloading a new release.
+- **Removed the Transfers panel and copy-to-server**; explorer download/upload and folder sync remain.
+- **Removed quick actions.**
+- **Removed the built-in code editor** (Monaco); files open in their application, and the database SQL box is a plain text field.
+- Existing servers, keys and remembered passphrases are untouched by the removals.
 
 ### 2.5.14
 
-- Removed the Slow-network accelerator completely: it broke SSH connections on slow links. Connections use the standard keepalive and handshake settings again.
+- **Removed the Slow-network accelerator completely**: it broke SSH connections on slow links. Connections use the standard keepalive (15 s, count max 3) and handshake timeout (15 s) again, with no forced cipher/compression/key-exchange restrictions and no forced TCP_NODELAY.
+- **Fixed remembered SSH key passphrases being lost**: a passphrase is now stored permanently when a key is unlocked or generated. It survives quitting the app, logging out of macOS, restarting the Mac, sleep/wake, and app updates, and is never asked for again. Only the explicit "Forget remembered passphrases" action deletes it.
+- **Fixed passphrase store corruption handling**: the encrypted store keeps primary and backup copies with generations and atomic writes; a corrupt file is recovered from backup and is never overwritten by a failed read, and a temporary Keychain helper error no longer clears passphrases from memory.
+- **Fixed Keychain prompts returning after updates**: macOS builds are signed with a stable signing identity imported in CI, so the Keychain "Always Allow" decision survives updates instead of changing with every ad-hoc build.
+- **macOS universal only**: GitHub builds and publishes a single universal DMG/ZIP for Apple Silicon and Intel; no Linux, Windows, or per-architecture builds.
 
 ### 2.5.8
 
@@ -757,3 +780,8 @@ The right panel can be narrowed to 290 px (about 60% of its previous minimum wid
 ## License
 
 [MIT](LICENSE) © pickywawa
+
+## Contributors
+
+- **Muse** — implementation, debugging, tests, and release engineering for this fork.
+- **Claude** — independent code review and correctness confirmation (final verdict: GO for 2.5.16).

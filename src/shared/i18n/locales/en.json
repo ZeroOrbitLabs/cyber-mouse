@@ -650,7 +650,6 @@
   "btn.create": "Create",
   "btn.rename": "Rename",
   "btn.retry": "Retry",
-  "menu.import_zip": "Import configuration ZIP…",
   "menu.import_cyberduck": "Import from Cyberduck",
   "theme": "Theme",
   "language": "Language",
@@ -701,10 +700,6 @@
   "card.add.d": "Name, IP, login and password.",
   "card.cyberduck.t": "Import from Cyberduck",
   "card.cyberduck.d": "Pick up your existing bookmarks in one click.",
-  "card.zip.t": "Import configuration",
-  "card.zip.d": "Restore a configuration ZIP or a legacy server ZIP.",
-  "card.export.t": "Export configuration",
-  "card.export.d": "Choose groups, servers, actions and saved paths.",
   "empty.tip": "Tip: drag files from the Finder onto an explorer tab to upload them.",
   "form.edit_title": "Edit server",
   "form.add_title": "Add a server",
@@ -1688,5 +1683,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "Passphrase accepted for this session, but it could not be saved permanently. It will be asked again after restart."
+  "keys.passphrase_not_remembered": "Passphrase accepted for this session, but it could not be saved permanently. It will be asked again after restart.",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }

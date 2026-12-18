@@ -716,7 +716,6 @@
   "btn.create": "만들기",
   "btn.rename": "이름 변경",
   "btn.retry": "다시 시도",
-  "menu.import_zip": "구성 ZIP 가져오기…",
   "menu.import_cyberduck": "Cyberduck에서 가져오기",
   "theme": "테마",
   "language": "언어",
@@ -767,10 +766,6 @@
   "card.add.d": "이름, IP, 로그인, 비밀번호.",
   "card.cyberduck.t": "Cyberduck에서 가져오기",
   "card.cyberduck.d": "기존 북마크를 클릭 한 번으로 가져옵니다.",
-  "card.zip.t": "구성 가져오기",
-  "card.zip.d": "구성 ZIP 또는 이전 서버 ZIP을 복원합니다.",
-  "card.export.t": "구성 내보내기",
-  "card.export.d": "그룹, 서버, 작업, 저장된 경로를 선택하세요.",
   "empty.tip": "팁: Finder에서 탐색기 탭으로 파일을 드래그하면 업로드됩니다.",
   "form.edit_title": "서버 편집",
   "form.add_title": "서버 추가",
@@ -1688,5 +1683,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "암호가 이 세션에서는 수락되었지만 영구적으로 저장되지 않았습니다. 재시작 후 다시 입력해야 합니다."
+  "keys.passphrase_not_remembered": "암호가 이 세션에서는 수락되었지만 영구적으로 저장되지 않았습니다. 재시작 후 다시 입력해야 합니다.",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }

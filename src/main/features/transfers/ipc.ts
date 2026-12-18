@@ -22,22 +22,8 @@ function pickable(kind: string | undefined, isMac: boolean): DialogProperty[] {
 }
 
 function registerQueue(queue: TransferQueue): void {
-  const { transfers } = queue
+  // Transfers panel removed in 2.5.15; only the conflict answer of explorer download/upload remains.
   handle('transfer:conflict-answer', (id, answer) => queue.answer(id, answer))
-  handle('transfers:list', () => transfers.list())
-  handle('transfers:cancel', id => transfers.cancel(id))
-  handle('transfers:pause', id => transfers.pause(id))
-  handle('transfers:resume', id => transfers.resume(id))
-  handle('transfers:retry-failed', () => transfers.retryFailed())
-  handle('transfers:start-all', () => {
-    for (const job of transfers.list()) if (job.state === 'paused') transfers.resume(job.id).catch(() => {})
-  })
-  handle('transfers:priority', (id, priority) => transfers.setPriority(id, priority))
-  handle('transfers:move', (id, delta) => transfers.move(id, Number(delta)))
-  handle('transfers:clear', id => {
-    transfers.clear(id || undefined)
-    return transfers.list()
-  })
 }
 
 class Transfer {
@@ -116,7 +102,7 @@ class Transfer {
 export function registerTransfers(ctx: AppContext, fileConnections: FileConnections): TransferQueue {
   const queue = new TransferQueue(ctx, ref => fileConnections.resolve(ref))
   const transfer = new Transfer(ctx, queue)
-  const { connections, t } = ctx
+  const { t } = ctx
   registerQueue(queue)
   // opts.hold: add to the queue without starting (the queue's Start button starts it)
   handle('sftp:download', (connId, paths, options) => transfer.download(connId, paths, options))
@@ -138,18 +124,6 @@ export function registerTransfers(ctx: AppContext, fileConnections: FileConnecti
       properties: [...pickable(kind, ctx.platform.isMac), 'multiSelections'],
     })
     return r.canceled ? [] : r.filePaths
-  })
-  // copy between two servers, straight from one connection to the other
-  handle('transfer:copyToServer', async (connId, paths, serverId, dir) => {
-    const from = connections.get(connId)?.server
-    const opened = await fileConnections.resolve({ serverId })
-    const to = opened && [...connections.values()].find(c => c.server?.id === serverId)?.server
-    if (!from || !to) throw new Error(t('err.lost'))
-    return queue.transfers.run(connId, 'copy', posix.basename(paths[0] ?? ''), {
-      refs: { src: { connId, serverId: from.id }, dst: { serverId } },
-      serverIds: [from.id, to.id],
-      top: paths.map(p => ({ source: p, target: posix.join(dir, posix.basename(p)) })),
-    })
   })
   registerPaste(ctx, queue)
   return queue

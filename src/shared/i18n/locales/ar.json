@@ -716,7 +716,6 @@
   "btn.create": "إنشاء",
   "btn.rename": "إعادة تسمية",
   "btn.retry": "إعادة المحاولة",
-  "menu.import_zip": "استيراد ملف ZIP للإعدادات…",
   "menu.import_cyberduck": "استيراد من Cyberduck",
   "theme": "السمة",
   "language": "اللغة",
@@ -767,10 +766,6 @@
   "card.add.d": "الاسم وعنوان IP واسم الدخول وكلمة المرور.",
   "card.cyberduck.t": "استيراد من Cyberduck",
   "card.cyberduck.d": "استرجع إشاراتك المرجعية الحالية بنقرة واحدة.",
-  "card.zip.t": "استيراد الإعدادات",
-  "card.zip.d": "استعد ملف ZIP للإعدادات أو ملف ZIP قديمًا للخوادم.",
-  "card.export.t": "تصدير الإعدادات",
-  "card.export.d": "اختر المجموعات والخوادم والإجراءات والمسارات المحفوظة.",
   "empty.tip": "تلميح: اسحب الملفات من Finder إلى علامة تبويب المستكشف لرفعها.",
   "form.edit_title": "تعديل الخادم",
   "form.add_title": "إضافة خادم",
@@ -1704,5 +1699,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "تم قبول عبارة المرور لهذه الجلسة، لكن تعذر حفظها بشكل دائم. سيتم طلبها مجددًا بعد إعادة التشغيل."
+  "keys.passphrase_not_remembered": "تم قبول عبارة المرور لهذه الجلسة، لكن تعذر حفظها بشكل دائم. سيتم طلبها مجددًا بعد إعادة التشغيل.",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }

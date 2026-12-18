@@ -716,7 +716,6 @@
   "btn.create": "बनाएँ",
   "btn.rename": "नाम बदलें",
   "btn.retry": "फिर से प्रयास करें",
-  "menu.import_zip": "कॉन्फ़िगरेशन ZIP आयात करें…",
   "menu.import_cyberduck": "Cyberduck से आयात करें",
   "theme": "थीम",
   "language": "भाषा",
@@ -767,10 +766,6 @@
   "card.add.d": "नाम, IP, लॉगिन और पासवर्ड।",
   "card.cyberduck.t": "Cyberduck से आयात करें",
   "card.cyberduck.d": "अपने मौजूदा बुकमार्क एक क्लिक में लाएँ।",
-  "card.zip.t": "कॉन्फ़िगरेशन आयात करें",
-  "card.zip.d": "कॉन्फ़िगरेशन ZIP या पुराना सर्वर ZIP बहाल करें।",
-  "card.export.t": "कॉन्फ़िगरेशन निर्यात करें",
-  "card.export.d": "समूह, सर्वर, कार्रवाइयाँ और सहेजे गए पाथ चुनें।",
   "empty.tip": "सुझाव: फ़ाइलें अपलोड करने के लिए उन्हें Finder से एक्सप्लोरर टैब पर खींचें।",
   "form.edit_title": "सर्वर संपादित करें",
   "form.add_title": "सर्वर जोड़ें",
@@ -1688,5 +1683,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "पासफ़्रेज़ इस सत्र के लिए स्वीकार किया गया, लेकिन स्थायी रूप से सहेजा नहीं जा सका। पुनरारंभ के बाद फिर पूछा जाएगा।"
+  "keys.passphrase_not_remembered": "पासफ़्रेज़ इस सत्र के लिए स्वीकार किया गया, लेकिन स्थायी रूप से सहेजा नहीं जा सका। पुनरारंभ के बाद फिर पूछा जाएगा।",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }

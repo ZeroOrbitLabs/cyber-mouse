@@ -716,7 +716,6 @@
   "btn.create": "Создать",
   "btn.rename": "Переименовать",
   "btn.retry": "Повторить",
-  "menu.import_zip": "Импорт ZIP конфигурации…",
   "menu.import_cyberduck": "Импорт из Cyberduck",
   "theme": "Тема",
   "language": "Язык",
@@ -767,10 +766,6 @@
   "card.add.d": "Имя, IP, логин и пароль.",
   "card.cyberduck.t": "Импорт из Cyberduck",
   "card.cyberduck.d": "Перенесите существующие закладки одним щелчком.",
-  "card.zip.t": "Импорт конфигурации",
-  "card.zip.d": "Восстановите ZIP конфигурации или старый ZIP серверов.",
-  "card.export.t": "Экспорт конфигурации",
-  "card.export.d": "Выберите группы, серверы, действия и сохранённые пути.",
   "empty.tip": "Совет: перетащите файлы из Finder на вкладку обозревателя, чтобы отправить их.",
   "form.edit_title": "Изменить сервер",
   "form.add_title": "Добавить сервер",
@@ -1705,5 +1700,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "Парольная фраза принята для этого сеанса, но не удалось сохранить её навсегда. После перезапуска её попросят снова."
+  "keys.passphrase_not_remembered": "Парольная фраза принята для этого сеанса, но не удалось сохранить её навсегда. После перезапуска её попросят снова.",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }

@@ -23,6 +23,7 @@ export type SettingsDraft = Pick<
   | 'termPredictiveEcho'
   | 'notifyLongTasks'
   | 'biometricLock'
+  | 'strictPostQuantumKex'
   | 'keepPassphrasesAfterSleep'
 >
 
@@ -47,6 +48,7 @@ export const draftOf = (settings: Settings): SettingsDraft => ({
   termPredictiveEcho: settings.termPredictiveEcho !== false,
   notifyLongTasks: settings.notifyLongTasks !== false,
   biometricLock: !!settings.biometricLock,
+  strictPostQuantumKex: !!settings.strictPostQuantumKex,
   keepPassphrasesAfterSleep: !!settings.keepPassphrasesAfterSleep,
 })
 

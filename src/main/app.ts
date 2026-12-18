@@ -13,13 +13,11 @@ import { translator } from './core/i18n'
 import { ServerDirectory } from './core/server-directory'
 import { SettingsStore } from './core/settings-store'
 import { formatFingerprint, SshConnector } from './core/ssh-connector'
+import { createLocalExtension } from './core/local-extension'
 import { WindowHost } from './core/window-host'
-import { registerActions } from './features/actions/ipc'
 import { registerCertificates } from './features/certificates/ipc'
-import { registerConfigTransfer } from './features/config-transfer/ipc'
 import { registerDatabases } from './features/databases/ipc'
 import { registerDocker } from './features/docker/ipc'
-import { registerEditor } from './features/editor/ipc'
 import { registerFiles } from './features/files/ipc'
 import { registerHealth } from './features/health/ipc'
 import { registerKeys } from './features/keys/ipc'
@@ -34,11 +32,7 @@ import { registerSync } from './features/sync/ipc'
 import { registerTerminals } from './features/terminal/ipc'
 import { registerTransfers } from './features/transfers/ipc'
 import { registerTunnels } from './features/tunnels/ipc'
-import { registerUpdates } from './features/updates/ipc'
 import * as smbStorage from './features/storage/smb-storage'
-import { accountChannel } from './features/workspace/account-channel'
-import { registerInviteLinks } from './features/workspace/invite-links'
-import { createWorkspaceExtension } from './features/workspace/extension'
 
 // Rust key helper: holds file keys and signs outside Electron; when the
 // Touch ID lock is on, every signature also asks for the fingerprint
@@ -96,6 +90,7 @@ export function createContext(platform: Platform): AppContext {
       agentForward: serverId => settings.forwardsAgentTo(serverId),
       keyHelper,
       gateSignatures: () => settings.current.biometricLock === true && biometricAvailable(),
+      strictPostQuantumKex: () => settings.current.strictPostQuantumKex === true,
       confirmHostKey: async (server, fingerprint) => {
         const { response } = await window.showMessageBox({
           type: 'question',
@@ -120,7 +115,7 @@ export function createContext(platform: Platform): AppContext {
   return ctx
 }
 
-/** Teams, vaults and updates are checked again every six hours. */
+/** Periodic refresh interval. */
 const REFRESH_INTERVAL = 6 * 60 * 60 * 1000
 
 /** What the application lifecycle (index.ts) needs from the features. */
@@ -140,26 +135,20 @@ function registerOperations(ctx: AppContext) {
   registerDocker(ctx)
   registerKube(ctx)
   registerDatabases(ctx)
-  registerActions(ctx)
   registerNotifications(ctx)
   return registerLogs(ctx)
 }
 
 export function registerFeatures(ctx: AppContext): Features {
-  const accountIPC = accountChannel(ctx)
-  ctx.extension = createWorkspaceExtension(ctx, accountIPC)
+  ctx.extension = createLocalExtension()
   ctx.servers.extension = ctx.extension
   const serverFeatures = registerServerFeatures(ctx)
   const files = registerFiles(ctx, serverId => sync.serverOpened(serverId))
   const transfers = registerTransfers(ctx, files.connections)
   const sync = registerSync(ctx, transfers, files.connections)
-  registerEditor(ctx)
   const terminals = registerTerminals(ctx)
   const logFavorites = registerOperations(ctx)
-  registerConfigTransfer(ctx)
-  const updates = registerUpdates(ctx)
   const applySettings = () => {
-    updates.updater.setAutoDownload(ctx.settings.current.autoDownload)
     transfers.transfers.setLimit(ctx.settings.current.maxTransfers)
   }
   const loadConfiguration = () => {
@@ -169,12 +158,6 @@ export function registerFeatures(ctx: AppContext): Features {
   registerSettingsFeatures(ctx, { configRootChanged: loadConfiguration, applied: applySettings })
   const tunnels = registerTunnels(ctx)
   serverFeatures.setTunnelRemover(serverId => tunnels.removeServer(serverId))
-  const invites = registerInviteLinks({
-    app: ctx.app,
-    accountIPC,
-    send: ctx.window.sendUntyped,
-    getWindow: () => ctx.window.current ?? null,
-  })
   return {
     onReady() {
       // shares left mounted by a crash
@@ -184,7 +167,6 @@ export function registerFeatures(ctx: AppContext): Features {
       ctx.settings.load(ctx.app.getLocale().slice(0, 2))
       applySettings()
       applyNativeTheme(ctx.settings.current.theme)
-      updates.recordLaunch()
       setInterval(() => ctx.extension.refresh().catch(() => {}), REFRESH_INTERVAL).unref()
       loadConfiguration()
     },
@@ -193,8 +175,6 @@ export function registerFeatures(ctx: AppContext): Features {
       if (configPath && !fs.existsSync(configPath)) ctx.window.send('toast', ctx.t('config.unavailable'), true, 10000)
       if (ctx.config.loadError) ctx.window.send('toast', ctx.config.loadError.message, true, 10000)
       else if (ctx.config.pathsLoadError) ctx.window.send('toast', ctx.t('config.paths_error'), true, 10000)
-      updates.updater.check()
-      setInterval(() => updates.updater.check(), REFRESH_INTERVAL).unref()
     },
     onQuit() {
       sync.close()
@@ -202,6 +182,6 @@ export function registerFeatures(ctx: AppContext): Features {
       ctx.connections.closeAll()
       files.dragCache.clear()
     },
-    receiveInvite: argv => invites.fromArgs(argv),
+    receiveInvite: () => undefined,
   }
 }

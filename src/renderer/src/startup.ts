@@ -1,10 +1,8 @@
 // What the interface loads when it starts: settings first (language, theme), then the lists of the sidebar.
-import { useQuickActions } from './features/actions/actions-store'
 import { useClientImport } from './features/client-import/client-import'
 import { useSavedPaths } from './features/explorer/saved-paths-store'
 import { useServers } from './features/servers/servers-store'
 import { useSettings } from './features/settings/settings-store'
-import { useAccount } from './features/workspace/account-store'
 import { loadAppVersion } from './layout/brand'
 import { toastError } from './ui/toast'
 
@@ -21,9 +19,7 @@ export async function startApplication(): Promise<void> {
     await Promise.all([
       loadAppVersion(),
       useServers().load(),
-      useQuickActions().load(),
       useSavedPaths().load(),
-      useAccount().load(),
     ])
     void useClientImport().scan()
     for (const step of afterLoad) await step()

@@ -716,7 +716,6 @@
   "btn.create": "Buat",
   "btn.rename": "Ganti nama",
   "btn.retry": "Coba lagi",
-  "menu.import_zip": "Impor ZIP konfigurasi…",
   "menu.import_cyberduck": "Impor dari Cyberduck",
   "theme": "Tema",
   "language": "Bahasa",
@@ -767,10 +766,6 @@
   "card.add.d": "Nama, IP, login, dan kata sandi.",
   "card.cyberduck.t": "Impor dari Cyberduck",
   "card.cyberduck.d": "Ambil penanda Anda yang ada dengan satu klik.",
-  "card.zip.t": "Impor konfigurasi",
-  "card.zip.d": "Pulihkan ZIP konfigurasi atau ZIP server lama.",
-  "card.export.t": "Ekspor konfigurasi",
-  "card.export.d": "Pilih grup, server, aksi, dan jalur tersimpan.",
   "empty.tip": "Tips: seret file dari Finder ke tab penjelajah untuk mengunggahnya.",
   "form.edit_title": "Edit server",
   "form.add_title": "Tambah server",
@@ -1688,5 +1683,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "Frasa sandi diterima untuk sesi ini, tetapi tidak dapat disimpan secara permanen. Akan diminta lagi setelah mulai ulang."
+  "keys.passphrase_not_remembered": "Frasa sandi diterima untuk sesi ini, tetapi tidak dapat disimpan secara permanen. Akan diminta lagi setelah mulai ulang.",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }

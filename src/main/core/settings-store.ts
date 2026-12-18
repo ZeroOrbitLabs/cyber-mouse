@@ -172,6 +172,7 @@ export class SettingsStore {
       'termPredictiveEcho',
       'notifyLongTasks',
       'biometricLock',
+      'strictPostQuantumKex',
       'keepPassphrasesAfterSleep',
     ] as const
     for (const key of keys) if (typeof patch[key] === 'boolean') this.value[key] = patch[key]

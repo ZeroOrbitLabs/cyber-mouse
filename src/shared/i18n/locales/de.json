@@ -648,7 +648,6 @@
   "btn.create": "Erstellen",
   "btn.rename": "Umbenennen",
   "btn.retry": "Erneut versuchen",
-  "menu.import_zip": "Konfiguration aus ZIP importieren…",
   "menu.import_cyberduck": "Aus Cyberduck importieren",
   "theme": "Design",
   "language": "Sprache",
@@ -699,10 +698,6 @@
   "card.add.d": "Name, IP, Login und Passwort.",
   "card.cyberduck.t": "Aus Cyberduck importieren",
   "card.cyberduck.d": "Übernimm deine vorhandenen Lesezeichen mit einem Klick.",
-  "card.zip.t": "Konfiguration importieren",
-  "card.zip.d": "Konfigurations-ZIP oder bisheriges Server-ZIP importieren.",
-  "card.export.t": "Konfiguration exportieren",
-  "card.export.d": "Gruppen, Server, Aktionen und Pfade auswählen.",
   "empty.tip": "Tipp: Ziehe Dateien aus dem Finder in einen Explorer-Tab, um sie hochzuladen.",
   "form.edit_title": "Server bearbeiten",
   "form.add_title": "Server hinzufügen",
@@ -1688,5 +1683,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "Passphrase für diese Sitzung akzeptiert, konnte aber nicht dauerhaft gespeichert werden. Sie wird nach dem Neustart erneut abgefragt."
+  "keys.passphrase_not_remembered": "Passphrase für diese Sitzung akzeptiert, konnte aber nicht dauerhaft gespeichert werden. Sie wird nach dem Neustart erneut abgefragt.",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }

@@ -2,7 +2,7 @@
 // components through provide/inject.
 import { computed, inject, provide, reactive, ref, watch, type InjectionKey } from 'vue'
 import { t } from '../../i18n'
-import { launchPrefs, saveLaunchPrefs } from '../actions/launch'
+import { launchPrefs, saveLaunchPrefs } from '../terminal/launch-prefs'
 import { useServers } from '../servers/servers-store'
 import { editorDraft, initialState, isEditing, mergeTags, type EditorInput } from './editor-state'
 import { editorText } from './editor-texts'
@@ -13,13 +13,10 @@ import { useNetwork } from './use-network'
 import { useScope } from './use-scope'
 import { useSummary } from './use-summary'
 
-export type SectionKey = 'connection' | 'behavior' | 'bastion' | 'options'
+export type SectionKey = 'connection'
 
 const SECTION_ICONS: Record<SectionKey, string> = {
   connection: 'server',
-  behavior: 'zap',
-  bastion: 'shield',
-  options: 'sliders',
 }
 
 const sectionTexts = (key: SectionKey) => {
@@ -66,9 +63,7 @@ export function useServerEditor(input: EditorInput) {
   const shownFields = computed(() => fields.filter(f => storageFieldShown(f, { type: state.type, ...state.storage })))
 
   const sections = computed(() =>
-    (['connection', 'behavior', 'bastion', 'options'] as const)
-      .filter(key => isSsh.value || (key !== 'behavior' && key !== 'bastion'))
-      .map(key => ({ key, icon: SECTION_ICONS[key], ...sectionTexts(key) })),
+    (['connection'] as const).map(key => ({ key, icon: SECTION_ICONS[key], ...sectionTexts(key) })),
   )
   const active = ref<SectionKey>('connection')
 

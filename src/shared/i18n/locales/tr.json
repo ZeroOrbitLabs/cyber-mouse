@@ -716,7 +716,6 @@
   "btn.create": "Oluştur",
   "btn.rename": "Yeniden adlandır",
   "btn.retry": "Yeniden dene",
-  "menu.import_zip": "Yapılandırma ZIP’ini içe aktar…",
   "menu.import_cyberduck": "Cyberduck’tan içe aktar",
   "theme": "Tema",
   "language": "Dil",
@@ -767,10 +766,6 @@
   "card.add.d": "Ad, IP, kullanıcı adı ve parola.",
   "card.cyberduck.t": "Cyberduck’tan içe aktar",
   "card.cyberduck.d": "Mevcut yer imlerinizi tek tıkla alın.",
-  "card.zip.t": "Yapılandırmayı içe aktar",
-  "card.zip.d": "Bir yapılandırma ZIP’ini veya eski bir sunucu ZIP’ini geri yükleyin.",
-  "card.export.t": "Yapılandırmayı dışa aktar",
-  "card.export.d": "Grupları, sunucuları, eylemleri ve kayıtlı yolları seçin.",
   "empty.tip": "İpucu: Dosyaları yüklemek için Finder’dan bir gezgin sekmesine sürükleyin.",
   "form.edit_title": "Sunucuyu düzenle",
   "form.add_title": "Sunucu ekle",
@@ -1688,5 +1683,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "Parola bu oturum için kabul edildi ancak kalıcı olarak kaydedilemedi. Yeniden başlatmanın ardından tekrar sorulacak."
+  "keys.passphrase_not_remembered": "Parola bu oturum için kabul edildi ancak kalıcı olarak kaydedilemedi. Yeniden başlatmanın ardından tekrar sorulacak.",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }

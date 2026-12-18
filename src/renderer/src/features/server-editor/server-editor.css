@@ -1660,24 +1660,6 @@
   width: 17px;
   height: 17px;
 }
-.se-help {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  border: 0;
-  padding: 6px 4px;
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 500;
-}
-.se-help:hover {
-  background: transparent;
-  text-decoration: underline;
-}
-.se-help svg {
-  width: 21px;
-  height: 21px;
-}
 
 @media (max-width: 1180px) {
   .se-layout {

@@ -716,7 +716,6 @@
   "btn.create": "作成",
   "btn.rename": "名前を変更",
   "btn.retry": "再試行",
-  "menu.import_zip": "設定 ZIP を読み込む…",
   "menu.import_cyberduck": "Cyberduck から読み込む",
   "theme": "テーマ",
   "language": "言語",
@@ -767,10 +766,6 @@
   "card.add.d": "名前、IP、ログイン名、パスワード。",
   "card.cyberduck.t": "Cyberduck から読み込む",
   "card.cyberduck.d": "既存のブックマークをワンクリックで取り込みます。",
-  "card.zip.t": "設定を読み込む",
-  "card.zip.d": "設定 ZIP または旧形式のサーバー ZIP を復元します。",
-  "card.export.t": "設定を書き出す",
-  "card.export.d": "グループ、サーバー、アクション、保存済みのパスを選択します。",
   "empty.tip": "ヒント：Finder からエクスプローラータブにファイルをドラッグするとアップロードできます。",
   "form.edit_title": "サーバーを編集",
   "form.add_title": "サーバーを追加",
@@ -1688,5 +1683,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "パスフレーズはこのセッションで受け付けられましたが、永続的に保存できませんでした。再起動後に再度入力を求められます。"
+  "keys.passphrase_not_remembered": "パスフレーズはこのセッションで受け付けられましたが、永続的に保存できませんでした。再起動後に再度入力を求められます。",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }

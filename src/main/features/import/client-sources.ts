@@ -103,26 +103,6 @@ const transmitStores = (env: ImportEnv): string[] => [
 ]
 const websshDb = (env: ImportEnv): string =>
   path.join(env.home, 'Library/Containers/com.itimeteo.webssh/Data/Library/Application Support/webssh.db')
-const vscodeSettings = (env: ImportEnv): string =>
-  perOs(
-    env,
-    path.join(env.appData, 'Code', 'User', 'settings.json'),
-    path.join(env.home, 'Library/Application Support/Code/User/settings.json'),
-    path.join(env.home, '.config/Code/User/settings.json'),
-  )
-
-/** remote.SSH.configFile when VS Code points at another file, ~/.ssh/config otherwise */
-function sshConfigFile(env: ImportEnv): string {
-  try {
-    const found = readText(vscodeSettings(env)).match(/"remote\.SSH\.configFile"\s*:\s*"((?:[^"\\]|\\.)*)"/)
-    const file = found ? (JSON.parse(`"${found[1]}"`) as string).replace(/^~(?=$|[\\/])/, env.home) : ''
-    if (path.isAbsolute(file)) return file
-  } catch {
-    // no VS Code settings
-  }
-  return path.join(env.home, '.ssh', 'config')
-}
-
 const fileLoader = (file: string, parse: (text: string, options?: ReadOptions) => Entry[]): Loader | null =>
   isFile(file) ? { file, read: options => parse(readText(file), options) } : null
 
@@ -329,14 +309,5 @@ export const SOURCES: Source[] = [
   {
     ...{ id: 'commanderone', label: 'Commander One', os: ['darwin'], unsupported: 'commanderone' },
     installed: env => hasApp(env, ['Commander One.app', 'Commander One PRO.app']),
-  },
-  {
-    ...{ id: 'sshconfig', label: 'VS Code · SSH config', os: ['darwin', 'win32', 'linux'] },
-    installed: env => isFile(sshConfigFile(env)),
-    auto: env =>
-      fileLoader(sshConfigFile(env), (text, options) =>
-        readers.sshConfig(text, { ...options, localUser: env.localUser }),
-      ),
-    pick: { read: (env, [file]) => readers.sshConfig(readText(file as string), { localUser: env.localUser }) },
   },
 ]

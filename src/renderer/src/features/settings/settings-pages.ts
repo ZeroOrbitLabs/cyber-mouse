@@ -1,5 +1,4 @@
-// The pages of the settings. The account, quick actions and vaults pages belong to their features, which add them
-// here when the application starts (the Mac App Store edition packages fewer of them).
+// The pages of the settings.
 import { markRaw, shallowReactive, type Component } from 'vue'
 
 export interface SettingsPage {
@@ -15,15 +14,9 @@ export interface SettingsPage {
 
 const ORDER = [
   'general',
-  'account',
   'servers',
-  'actions',
   'explorer',
   'terminal',
-  'transfers',
-  'editor',
-  'updates',
-  'vaults',
 ]
 
 export const settingsPages = shallowReactive<SettingsPage[]>([
@@ -31,8 +24,6 @@ export const settingsPages = shallowReactive<SettingsPage[]>([
   { name: 'servers', icon: 'server', label: 'settings.tab.servers' },
   { name: 'explorer', icon: 'folder', label: 'settings.tab.explorer' },
   { name: 'terminal', icon: 'terminal', label: 'settings.tab.terminal' },
-  { name: 'transfers', icon: 'sync', label: 'settings.tab.transfers' },
-  { name: 'editor', icon: 'file', label: 'settings.tab.editor' },
 ])
 
 export function addSettingsPage(page: SettingsPage): void {

@@ -7,7 +7,6 @@ import AppIcon from '../ui/AppIcon.vue'
 import { openMenuAt, type MenuEntry } from '../ui/menu/menu'
 import { loadSize, saveSize, setSizeVariable, startResize } from '../ui/resize'
 import { useClientImport } from '../features/client-import/client-import'
-import { exportConfiguration, importConfiguration } from '../features/config-transfer/config-transfer'
 import { groupForm } from '../features/servers/server-actions'
 import { serverHooks } from '../features/servers/server-hooks'
 import ServerList from '../features/servers/ServerList.vue'
@@ -36,8 +35,6 @@ async function toggleSearch(open = !servers.searching): Promise<void> {
 
 function importMenu(event: MouseEvent): void {
   const items: MenuEntry[] = [
-    { label: t('menu.import_zip'), icon: 'archive', run: () => void importConfiguration() },
-    '-',
     ...clientImport.menuItems(),
   ]
   openMenuAt(event.currentTarget as Element, items)
@@ -97,7 +94,6 @@ function resize(event: MouseEvent): void {
         </button>
         <button class="ib" :title="t('grp.new')" @click="groupForm()"><AppIcon name="folder-plus" /></button>
         <button class="ib" :title="t('btn.sort')" @click="servers.sortByName()"><AppIcon name="sort" /></button>
-        <button class="ib" :title="t('btn.export')" @click="exportConfiguration()"><AppIcon name="upload" /></button>
         <button class="ib" :title="t('btn.import')" @click="importMenu"><AppIcon name="download" /></button>
         <button class="ib accent" :title="t('btn.add')" @click="serverHooks.edit(null)"><AppIcon name="plus" /></button>
       </div>

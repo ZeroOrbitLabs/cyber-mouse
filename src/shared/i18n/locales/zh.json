@@ -716,7 +716,6 @@
   "btn.create": "创建",
   "btn.rename": "重命名",
   "btn.retry": "重试",
-  "menu.import_zip": "导入配置 ZIP…",
   "menu.import_cyberduck": "从 Cyberduck 导入",
   "theme": "主题",
   "language": "语言",
@@ -767,10 +766,6 @@
   "card.add.d": "名称、IP、登录名和密码。",
   "card.cyberduck.t": "从 Cyberduck 导入",
   "card.cyberduck.d": "一键导入现有书签。",
-  "card.zip.t": "导入配置",
-  "card.zip.d": "恢复配置 ZIP 或旧版服务器 ZIP。",
-  "card.export.t": "导出配置",
-  "card.export.d": "选择分组、服务器、操作和已保存的路径。",
   "empty.tip": "提示：将文件从访达拖到浏览器标签页即可上传。",
   "form.edit_title": "编辑服务器",
   "form.add_title": "添加服务器",
@@ -1688,5 +1683,8 @@
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
   "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
-  "keys.passphrase_not_remembered": "密码短语已在本会话中接受，但无法永久保存。重启后将再次要求输入。"
+  "keys.passphrase_not_remembered": "密码短语已在本会话中接受，但无法永久保存。重启后将再次要求输入。",
+  "settings.strict_pq_kex": "Strict post-quantum key exchange",
+  "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
 }
