@@ -18,7 +18,7 @@ it('update versions', async () => {
           {
             name: 'CyberMouse-1.3.0-mac-arm64.dmg',
             browser_download_url:
-              'https://github.com/c6w67s9zjr-star/cyber-mouse/releases/download/v1.3.0/CyberMouse-1.3.0-mac-arm64.dmg',
+              'https://github.com/ZeroOrbitLabs/cyber-mouse/releases/download/v1.3.0/CyberMouse-1.3.0-mac-arm64.dmg',
             digest: 'sha256:abc123',
           },
         ],
@@ -29,7 +29,7 @@ it('update versions', async () => {
     ),
     {
       name: 'CyberMouse-1.3.0-mac-arm64.dmg',
-      url: 'https://github.com/c6w67s9zjr-star/cyber-mouse/releases/download/v1.3.0/CyberMouse-1.3.0-mac-arm64.dmg',
+      url: 'https://github.com/ZeroOrbitLabs/cyber-mouse/releases/download/v1.3.0/CyberMouse-1.3.0-mac-arm64.dmg',
       digest: 'abc123',
       sumsUrl: undefined,
       sigUrl: undefined,
@@ -43,7 +43,7 @@ it('update versions', async () => {
           {
             name: 'CyberMouse-1.3.0-portable-x64.exe',
             browser_download_url:
-              'https://github.com/c6w67s9zjr-star/cyber-mouse/releases/download/v1.3.0/CyberMouse-1.3.0-portable-x64.exe',
+              'https://github.com/ZeroOrbitLabs/cyber-mouse/releases/download/v1.3.0/CyberMouse-1.3.0-portable-x64.exe',
           },
         ],
       },
