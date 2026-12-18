@@ -87,7 +87,7 @@ export interface UpdateAsset {
   sigUrl?: string
 }
 
-const RELEASE_URL = /^https:\/\/github\.com\/c6w67s9zjr-star\/cyber-mouse\/releases\/download\//
+const RELEASE_URL = /^https:\/\/github\.com\/ZeroOrbitLabs\/cyber-mouse\/releases\/download\//
 const ASSET_NAMES: Record<string, (version: string, arch: string) => string> = {
   darwin: (version, arch) => `CyberMouse-${version}-mac-${arch}.dmg`,
   win32: version => `CyberMouse-${version}-portable-x64.exe`,
