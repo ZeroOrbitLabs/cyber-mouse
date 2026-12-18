@@ -119,7 +119,6 @@ export interface SftpFacade {
   createReadStream(p: string, options?: StreamOptions): Readable
   createWriteStream(p: string, options?: StreamOptions): Writable
   canResume: { read: boolean; write: boolean }
-  link?(p: string, seconds: number): Promise<string>
 }
 
 async function writeFile(be: Backend, p: string, data: Buffer | string, flag?: string): Promise<void> {
@@ -138,13 +137,11 @@ export function sftpOver(be: Backend): SftpFacade {
     (await be.list(norm(p))).map(e => ({ filename: e.name, longname: longname(e), attrs: attrs(e) })),
   )
   const chmod = be.chmod?.bind(be)
-  const link = be.link?.bind(be)
   return {
     end: () => void be.close?.(),
     realpath: callback(async (p: string) => norm(p)),
     ...{ stat, lstat: stat, readdir },
     ...(chmod ? { chmod: callback((p: string, mode: number) => chmod(norm(p), mode)) } : {}),
-    ...(link ? { link: (p: string, seconds: number) => link(norm(p), seconds) } : {}),
     mkdir: callback((p: string) => be.mkdir(norm(p))),
     rmdir: callback((p: string) => be.remove(norm(p), true)),
     unlink: callback((p: string) => be.remove(norm(p), false)),

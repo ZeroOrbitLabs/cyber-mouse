@@ -15,7 +15,7 @@ export const COLUMNS: ReadonlyArray<readonly [ColumnKey, string]> = [
   ['ext', 'col.ext'],
 ]
 
-/** the columns a storage without owners and permissions (FTP, S3, drives…) does not show */
+/** the columns a storage without owners and permissions (FTP, WebDAV, SMB…) does not show */
 export const OWNERSHIP_COLUMNS: ReadonlySet<ColumnKey> = new Set(['owner', 'group', 'mode'])
 
 export interface SortOrder {

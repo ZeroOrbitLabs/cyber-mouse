@@ -7,6 +7,8 @@ import { LogText } from './log-text'
 
 /** the most a window reads at once: the end of a bigger log */
 export const MAX_READ = 10 * 1024 * 1024
+/** retention: terminal logs older than 30 days, beyond 200 files or 100 MiB total are deleted (oldest first) */
+export const LOG_RETENTION = { maxAgeMs: 30 * 24 * 60 * 60 * 1000, maxFiles: 200, maxBytes: 100 * 1024 * 1024 }
 const NOTIFY_DELAY = 150
 
 export interface LogRead {
@@ -50,7 +52,9 @@ export class TerminalLogs {
     /** a log changed: the windows that show it read it again */
     private readonly changed: (file: string) => void,
     private readonly now: () => Date = () => new Date(),
-  ) {}
+  ) {
+    this.prune() // retention also at startup, not only when a new session starts
+  }
 
   /** the log of a terminal session, if it is written */
   fileOf(id: string): string | null {
@@ -75,7 +79,59 @@ export class TerminalLogs {
       this.open.delete(id)
     })
     this.open.set(id, { file, out, text: new LogText() })
+    this.prune(dir) // after registering, so the new log counts toward the caps
     return file
+  }
+
+  /** deletes old terminal logs in the folder: past the age, count or total-size cap, oldest first;
+   * logs being written and non-regular files (symlinks included) are never touched */
+  prune(dir?: string): void {
+    let names: string[]
+    try {
+      dir ??= this.root()
+      names = fs.readdirSync(dir)
+    } catch {
+      return
+    }
+    const openFiles = new Set(
+      [...this.open.values()]
+        .map(log => log.file)
+        .filter(file => path.dirname(path.resolve(file)) === path.resolve(dir)),
+    )
+    const files = names
+      .filter(name => /_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}(-\d+)?\.log$/.test(name))
+      .flatMap(name => {
+        const file = path.join(dir, name)
+        try {
+          const st = fs.lstatSync(file)
+          return st.isFile() && !openFiles.has(file) ? [{ file, mtime: st.mtimeMs, size: st.size }] : []
+        } catch {
+          return []
+        }
+      })
+      .sort((a, b) => b.mtime - a.mtime)
+    const cutoff = this.now().getTime() - LOG_RETENTION.maxAgeMs
+    // open logs count toward the caps but are never deleted
+    let kept = openFiles.size
+    let bytes = 0
+    for (const file of openFiles) {
+      try {
+        bytes += fs.lstatSync(file).size
+      } catch {
+        /* gone */
+      }
+    }
+    for (const f of files) {
+      kept++
+      bytes += f.size
+      if (f.mtime < cutoff || kept > LOG_RETENTION.maxFiles || bytes > LOG_RETENTION.maxBytes) {
+        try {
+          fs.unlinkSync(f.file)
+        } catch {
+          /* already gone */
+        }
+      }
+    }
   }
 
   /** what the terminal displayed */

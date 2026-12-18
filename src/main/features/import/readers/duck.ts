@@ -45,17 +45,8 @@ const READERS: Record<string, (base: Base, bookmark: Bookmark, port: number | un
   'ftp-tls': ftp,
   sftp: (base, bookmark, port) =>
     ({ ...base, port: port || 22, key: bookmark['Private Key File'] || undefined }) as Entry,
-  s3: (base, _bookmark, port) => ({
-    ...base,
-    type: 's3',
-    url: `https://${base.host}${port && port !== 443 ? ':' + port : ''}`,
-  }),
   dav: webdav,
   davs: webdav,
-  azure: (base, bookmark) => ({ ...base, type: 'azure', user: bookmark.Username || base.host.split('.')[0] }),
-  dropbox: base => ({ ...base, type: 'dropbox', user: '' }),
-  onedrive: base => ({ ...base, type: 'onedrive', user: '' }),
-  googledrive: base => ({ ...base, type: 'gdrive', user: '' }),
 }
 
 export function parseDuck(xml: string): Entry | null {

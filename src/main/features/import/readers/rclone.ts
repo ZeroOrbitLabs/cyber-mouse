@@ -1,12 +1,12 @@
 // rclone.conf: one section per remote; an encrypted file needs its master password, passwords are "obscured".
+// The cloud remotes (s3, azureblob, azurefiles, dropbox, onedrive, drive) are skipped: removed in 2.5.17.
 import { rcloneDecryptConfig, rcloneIsEncrypted, rcloneReveal } from '../client-secrets'
-import { checkSize, ini, passwordState, type Entry } from './common'
+import { checkSize, ini, type Entry } from './common'
 
 type Values = Record<string, string>
 type Remote = (name: string, values: Values) => Entry | null
 
 const truthy = (value: string | undefined): boolean => /^(true|1|yes)$/i.test(value || '')
-const DRIVES: Record<string, string> = { dropbox: 'dropbox', onedrive: 'onedrive', drive: 'gdrive' }
 
 /** an error the import shows as "master password required" or "wrong master password" */
 function masterError(code: 'master_required' | 'master_wrong'): Error {
@@ -56,50 +56,7 @@ const webdav: Remote = (name, values) => {
   }
 }
 
-/** the access key is the user, the secret key the password */
-const s3: Remote = (name, values) => {
-  const endpoint =
-    values.endpoint && !/^https?:\/\//.test(values.endpoint) ? 'https://' + values.endpoint : values.endpoint || ''
-  let host = 's3.amazonaws.com'
-  try {
-    if (endpoint) host = new URL(endpoint).host
-  } catch {
-    return null
-  }
-  const secret = values.secret_access_key || ''
-  return {
-    ...{ name, type: 's3', host, url: endpoint || undefined, region: values.region || undefined },
-    ...{ user: values.access_key_id || '', ...(secret ? { pass: secret } : {}), pw: passwordState(secret) },
-  }
-}
-
-/** the account is the user, the account key the password */
-const azure: Remote = (name, values) => {
-  if (!values.account) return null
-  const type = values.type === 'azureblob' ? 'azure' : 'azurefiles'
-  const host = `${values.account}.${type === 'azure' ? 'blob' : 'file'}.core.windows.net`
-  const key = values.key ? { pass: values.key } : {}
-  return {
-    name,
-    type,
-    host,
-    user: values.account,
-    bucket: values.share_name || undefined,
-    ...key,
-    pw: passwordState(values.key),
-  }
-}
-
-/** cloud drives sign in in the browser: no password here */
-const drive: Remote = (name, values) => {
-  const type = DRIVES[values.type as string] as string
-  return { name, type, host: type, user: '', pw: 'external' }
-}
-
-const REMOTES: Record<string, Remote> = {
-  ...{ sftp, ftp, webdav, s3, azureblob: azure, azurefiles: azure },
-  ...{ dropbox: drive, onedrive: drive, drive },
-}
+const REMOTES: Record<string, Remote> = { sftp, ftp, webdav }
 
 export function rclone(text: string, { master }: { master?: string } = {}): Entry[] {
   checkSize(text)

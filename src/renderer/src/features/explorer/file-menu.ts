@@ -6,7 +6,7 @@ import * as archiveTools from '@shared/files/archive'
 import * as fileTools from '@shared/files/file-tools'
 import * as shortcuts from '../shortcuts/bindings'
 import { tidy, type MenuEntry } from '../../ui/menu/menu'
-import { canLink, hasPermissions, isShell } from '../servers/server-labels'
+import { hasPermissions, isShell } from '../servers/server-labels'
 import { explorerHooks } from './explorer-hooks'
 import { copyFiles, duplicateFiles, fileClipboard, folderLabel, pasteFiles } from './file-clipboard'
 import * as files from './file-operations'
@@ -44,9 +44,7 @@ export function folderItems(pane: Pane, x: number, y: number): MenuEntry[] {
 
 function transferItems(pane: Pane, selection: FileEntry[]): MenuEntry[] {
   if (pane.server.type === 'local') return []
-  return [
-    { label: t('ctx.download'), icon: 'download', run: () => void files.download(pane, selection) },
-  ]
+  return [{ label: t('ctx.download'), icon: 'download', run: () => void files.download(pane, selection) }]
 }
 
 function clipboardItems(pane: Pane, selection: FileEntry[], one: FileEntry | null): MenuEntry[] {
@@ -132,8 +130,6 @@ function oneFileItems(pane: Pane, one: FileEntry): MenuEntry[] {
       icon: 'lock',
       run: () => openPermissions(pane, one, path),
     },
-    !one.isDir &&
-      canLink(server) && { label: t('ctx.share_link'), icon: 'link', run: () => void files.shareLink(pane, path) },
     isShell(server) && { label: t('ctx.symlink_to'), icon: 'link', run: () => void files.newSymlink(pane, path) },
     one.isDir &&
       !pane.local && { label: t('ctx.open_tab'), icon: 'plus', run: () => explorerHooks.openTab(server, path) },

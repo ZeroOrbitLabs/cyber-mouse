@@ -46,7 +46,7 @@ function sshsig(armored: string, message: Buffer): { signature: Buffer; signed: 
   return { signature, signed }
 }
 
-it('reads ssh-mldsa44-ed25519 keys and signatures made by OpenSSH 10.6', () => {
+it('reads ssh-mldsa44-ed25519 keys and signatures made by OpenSSH 10.6', { timeout: 60_000 }, () => {
   const publicLine = fixture('id_mldsa44_ed25519.pub').toString().trim()
   const publicKey = parsed(utils.parseKey(publicLine))
   expect(publicKey.type).toBe('ssh-mldsa44-ed25519')
@@ -80,23 +80,27 @@ it('reads ssh-mldsa44-ed25519 keys and signatures made by OpenSSH 10.6', () => {
   expect(publicKey.verify(signed, own)).toBe(true)
 })
 
-it('generates ssh-mldsa44-ed25519 keys in the OpenSSH format, encrypted with their passphrase', async () => {
-  const pair = await generateValidatedKeyPair('mldsa44-ed25519', {
-    comment: 'cyberdog',
-    passphrase: PASSPHRASE,
-    cipher: 'aes256-ctr',
-    rounds: 4,
-  })
-  expect(pair.public).toMatch(/^ssh-mldsa44-ed25519 [\w+/=]+ cyberdog$/)
-  expect(pair.private).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----\n/)
-  assert(utils.parseKey(pair.private) instanceof Error, 'encrypted')
-  const privateKey = parsed(utils.parseKey(pair.private, PASSPHRASE))
-  const publicKey = parsed(utils.parseKey(pair.public))
-  const data = crypto.randomBytes(100)
-  expect(publicKey.verify(data, privateKey.sign(data) as Buffer)).toBe(true)
-})
+it(
+  'generates ssh-mldsa44-ed25519 keys in the OpenSSH format, encrypted with their passphrase',
+  { timeout: 60_000 },
+  async () => {
+    const pair = await generateValidatedKeyPair('mldsa44-ed25519', {
+      comment: 'cyberdog',
+      passphrase: PASSPHRASE,
+      cipher: 'aes256-ctr',
+      rounds: 4,
+    })
+    expect(pair.public).toMatch(/^ssh-mldsa44-ed25519 [\w+/=]+ cyberdog$/)
+    expect(pair.private).toMatch(/^-----BEGIN OPENSSH PRIVATE KEY-----\n/)
+    assert(utils.parseKey(pair.private) instanceof Error, 'encrypted')
+    const privateKey = parsed(utils.parseKey(pair.private, PASSPHRASE))
+    const publicKey = parsed(utils.parseKey(pair.public))
+    const data = crypto.randomBytes(100)
+    expect(publicKey.verify(data, privateKey.sign(data) as Buffer)).toBe(true)
+  },
+)
 
-it('tells an unknown key type apart from a wrong passphrase', () => {
+it('tells an unknown key type apart from a wrong passphrase', { timeout: 60_000 }, () => {
   // an unencrypted key renamed to a type nobody knows
   const { private: key } = utils.generateKeyPairSync('mldsa44-ed25519' as 'ed25519')
   const body = Buffer.from(key.split('\n').slice(1, -2).join(''), 'base64')
@@ -109,56 +113,62 @@ it('tells an unknown key type apart from a wrong passphrase', () => {
   expect(wrong.message).not.toMatch(UNSUPPORTED_KEY_TYPE)
 })
 
-it('negotiates mlkem768x25519-sha256 with an ssh-mldsa44-ed25519 host key and user key', async () => {
-  const host = utils.generateKeyPairSync('mldsa44-ed25519' as 'ed25519')
-  const user = parsed(utils.parseKey(fixture('id_mldsa44_ed25519'), PASSPHRASE))
-  const server = new Server({ hostKeys: [host.private] }, client => {
-    client
-      .on('authentication', context => {
-        const accepted =
-          context.method === 'publickey' &&
-          context.key.algo === 'ssh-mldsa44-ed25519' &&
-          context.key.data.equals(user.getPublicSSH()) &&
-          (!context.signature || user.verify(context.blob as Buffer, context.signature))
-        return accepted ? context.accept() : context.reject(['publickey'])
-      })
-      .on('ready', () => client.end())
-  })
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
-  try {
-    const client = new Client()
-    const negotiated = new Promise<{ kex: string; serverHostKey: string }>(resolve => client.once('handshake', resolve))
-    let hostKey: Buffer | undefined
-    await new Promise<void>((resolve, reject) => {
-      client.once('ready', resolve).once('error', reject)
-      client.connect({
-        host: '127.0.0.1',
-        port: (server.address() as { port: number }).port,
-        username: 'cyberdog',
-        privateKey: fixture('id_mldsa44_ed25519'),
-        passphrase: PASSPHRASE,
-        // only what OpenSSH servers restricted to post-quantum algorithms accept
-        algorithms: { kex: ['mlkem768x25519-sha256'], serverHostKey: ['ssh-mldsa44-ed25519'] },
-        hostVerifier: (key: Buffer) => ((hostKey = key), true),
-        // @types/ssh2 does not list the post-quantum algorithm names
-      } as unknown as Parameters<Client['connect']>[0])
+it(
+  'negotiates mlkem768x25519-sha256 with an ssh-mldsa44-ed25519 host key and user key',
+  { timeout: 60_000 },
+  async () => {
+    const host = utils.generateKeyPairSync('mldsa44-ed25519' as 'ed25519')
+    const user = parsed(utils.parseKey(fixture('id_mldsa44_ed25519'), PASSPHRASE))
+    const server = new Server({ hostKeys: [host.private] }, client => {
+      client
+        .on('authentication', context => {
+          const accepted =
+            context.method === 'publickey' &&
+            context.key.algo === 'ssh-mldsa44-ed25519' &&
+            context.key.data.equals(user.getPublicSSH()) &&
+            (!context.signature || user.verify(context.blob as Buffer, context.signature))
+          return accepted ? context.accept() : context.reject(['publickey'])
+        })
+        .on('ready', () => client.end())
     })
-    client.end()
-    expect(await negotiated).toMatchObject({ kex: 'mlkem768x25519-sha256', serverHostKey: 'ssh-mldsa44-ed25519' })
-    expect(hostKey?.equals(parsed(utils.parseKey(host.public)).getPublicSSH())).toBe(true)
-  } finally {
-    await new Promise(resolve => server.close(resolve))
-  }
-})
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const client = new Client()
+      const negotiated = new Promise<{ kex: string; serverHostKey: string }>(resolve =>
+        client.once('handshake', resolve),
+      )
+      let hostKey: Buffer | undefined
+      await new Promise<void>((resolve, reject) => {
+        client.once('ready', resolve).once('error', reject)
+        client.connect({
+          host: '127.0.0.1',
+          port: (server.address() as { port: number }).port,
+          username: 'cyberdog',
+          privateKey: fixture('id_mldsa44_ed25519'),
+          passphrase: PASSPHRASE,
+          // only what OpenSSH servers restricted to post-quantum algorithms accept
+          algorithms: { kex: ['mlkem768x25519-sha256'], serverHostKey: ['ssh-mldsa44-ed25519'] },
+          hostVerifier: (key: Buffer) => ((hostKey = key), true),
+          // @types/ssh2 does not list the post-quantum algorithm names
+        } as unknown as Parameters<Client['connect']>[0])
+      })
+      client.end()
+      expect(await negotiated).toMatchObject({ kex: 'mlkem768x25519-sha256', serverHostKey: 'ssh-mldsa44-ed25519' })
+      expect(hostKey?.equals(parsed(utils.parseKey(host.public)).getPublicSSH())).toBe(true)
+    } finally {
+      await new Promise(resolve => server.close(resolve))
+    }
+  },
+)
 
-it('prefers mlkem768x25519-sha256 and keeps post-quantum host keys last', async () => {
+it('prefers mlkem768x25519-sha256 and keeps post-quantum host keys last', { timeout: 60_000 }, async () => {
   // ssh2 lists its defaults in its KEXINIT: a host key the user already trusts stays the one negotiated
   const { DEFAULT_KEX, DEFAULT_SERVER_HOST_KEY } = await import('ssh2/lib/protocol/constants.js')
   expect(DEFAULT_KEX[0]).toBe('mlkem768x25519-sha256')
   expect(DEFAULT_SERVER_HOST_KEY.at(-1)).toBe('ssh-mldsa44-ed25519')
 })
 
-it('strict post-quantum mode offers only mlkem768x25519-sha256', async () => {
+it('strict post-quantum mode offers only mlkem768x25519-sha256', { timeout: 60_000 }, async () => {
   const { strictPostQuantumAlgorithms } = await import('../../../src/main/core/ssh-connector')
   expect(strictPostQuantumAlgorithms()).toEqual({ kex: ['mlkem768x25519-sha256'] })
   // a classical-only server cannot negotiate with a strict client

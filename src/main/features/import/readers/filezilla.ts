@@ -1,21 +1,15 @@
 // FileZilla's sitemanager.xml. Protocol ids (FileZilla ServerProtocol): 0 FTP (TLS when available), 1 SFTP, 3 FTPS
-// implicit, 4 FTPES, 6 plain FTP; FileZilla Pro: 7 S3, 9 WebDAV, 10 Azure Files, 11 Azure Blob, 14 Google Drive,
-// 15 Dropbox, 16 OneDrive, 19 WebDAV over http.
+// implicit, 4 FTPES, 6 plain FTP; FileZilla Pro: 9 WebDAV, 19 WebDAV over http. The cloud protocols (7 S3, 10 Azure
+// Files, 11 Azure Blob, 14 Google Drive, 15 Dropbox, 16 OneDrive) are skipped: those types were removed in 2.5.17.
 import { ELEMENT, parseXml, TEXT, type XmlElement as Element, type XmlNode as Node } from './xml'
 import { filezillaPassword } from '../client-secrets'
 import { checkSize, httpsUrl, joinGroup, passwordState, type Draft, type Entry } from './common'
 
 const FTP: Record<number, string> = { 0: 'explicit', 4: 'explicit', 3: 'implicit', 6: 'none' }
-/** the types reached over HTTP: S3, WebDAV, Azure and the cloud drives */
+/** the types reached over HTTP: WebDAV */
 const HTTP: Record<number, (host: string, port: number | undefined) => Draft> = {
-  7: (host, port) => ({ type: 's3', url: httpsUrl(host, port) }),
   9: (host, port) => ({ type: 'webdav', url: httpsUrl(host, port) }),
   19: (host, port) => ({ type: 'webdav', url: httpsUrl(host, port, false) }),
-  10: () => ({ type: 'azurefiles' }),
-  11: () => ({ type: 'azure' }),
-  14: () => ({ type: 'gdrive', user: '' }),
-  15: () => ({ type: 'dropbox', user: '' }),
-  16: () => ({ type: 'onedrive', user: '' }),
 }
 
 function parse(xml: string): Element[] {
@@ -63,9 +57,8 @@ function entryOf(server: Element): Entry | null {
   if (!host) return null
   const typed = typeOf(Number(value('Protocol')), host, port, value('Keyfile'))
   if (!typed) return null
-  const user = typed.type.startsWith('azure') ? value('User') || host.split('.')[0] : value('User')
-  const base = { name: value('Name') || host, group: joinGroup(foldersOf(server)), host, port, user }
-  return { ...base, ...typed, ...(typed.type.startsWith('azure') ? { user } : {}), ...passwordOf(server) }
+  const base = { name: value('Name') || host, group: joinGroup(foldersOf(server)), host, port, user: value('User') }
+  return { ...base, ...typed, ...passwordOf(server) }
 }
 
 export function filezilla(xml: string): Entry[] {

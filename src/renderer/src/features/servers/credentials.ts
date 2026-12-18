@@ -5,17 +5,12 @@ import { t } from '../../i18n'
 import { api } from '../../services/api'
 import { formDialog } from '../../ui/dialogs/form'
 import { toast, toastError } from '../../ui/toast'
-import { isDrive, serverTarget } from './server-labels'
+import { serverTarget } from './server-labels'
 import { useServers } from './servers-store'
 
 const AUTH_FAILED = /authentication methods failed|authentication failure/i
 
 export const isAuthFailure = (error: unknown): boolean => error instanceof Error && AUTH_FAILED.test(error.message)
-
-function secretLabel(server: PublicServer): string {
-  if (server.type === 's3') return t('f.secret_key')
-  return ['azure', 'azurefiles'].includes(server.type ?? '') ? t('f.account_key') : t('f.pass')
-}
 
 async function saveAndRetry(draft: Parameters<ReturnType<typeof useServers>['save']>[0]): Promise<boolean> {
   try {
@@ -27,17 +22,15 @@ async function saveAndRetry(draft: Parameters<ReturnType<typeof useServers>['sav
   }
 }
 
-/** true when the password was given (or a drive signed in again): the connection can be tried again */
+/** true when the password was given: the connection can be tried again */
 export async function askPassword(server: PublicServer): Promise<boolean> {
-  // a cloud drive whose sign-in expired signs in again in the browser (not a first sign-in that failed)
-  if (isDrive(server)) return server.hasPass && saveAndRetry({ ...server, resetAuth: true })
   if (server.vaultId) {
     toast(t('vault.ssh_failed'), true)
     return false
   }
   const values = await formDialog(
     t('pw.title', { target: serverTarget(server) }),
-    [{ name: 'pass', label: secretLabel(server), type: 'password' }],
+    [{ name: 'pass', label: t('f.pass'), type: 'password' }],
     t('btn.connect'),
   )
   const pass = String(values?.pass ?? '')

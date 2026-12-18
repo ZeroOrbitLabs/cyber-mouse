@@ -21,8 +21,10 @@ const FIELDS: Record<ConfigKind, string[]> = {
   groups: ['id', 'name', 'favorite', 'collapsed'],
   servers: [
     ...['id', 'name', 'host', 'port', 'user', 'key', 'group', 'favorite', 'website', 'tags', 'downloadDir'],
-    ...['authMode', 'type', 'url', 'region', 'bucket', 'preset', 'virtualHost', 'security', 'insecureTls'],
-    ...['profile', 'azureAuth', 'tenant', 'clientId'],
+    ...['authMode', 'type', 'url', 'bucket', 'security', 'insecureTls'],
+    // legacy fields of the cloud types removed in 2.5.17: kept in the export so the record of such a server
+    // is not stripped (an older version can still read it); this version skips those servers on import
+    ...['region', 'preset', 'virtualHost', 'profile', 'azureAuth', 'tenant', 'clientId'],
   ],
   actions: ['id', 'name', 'script', 'serverId', 'server'],
   paths: ['id', 'name', 'path', 'serverId', 'server'],

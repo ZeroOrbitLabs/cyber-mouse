@@ -1,7 +1,7 @@
 {
   "name": "cyber-mouse",
   "productName": "Cyber Mouse",
-  "version": "2.5.16",
+  "version": "2.5.17",
   "description": "A modern terminal and server-health dashboard for your SSH servers (macOS universal).",
   "main": "out/main/index.js",
   "scripts": {
@@ -180,7 +180,6 @@
     "@vue/test-utils": "^2.6.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "azurite": "^3.37.0",
     "electron": "^45.0.0",
     "electron-builder": "^26.15.3",
     "electron-vite": "^6.0.0",

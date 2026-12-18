@@ -8,7 +8,9 @@ import { utils } from 'ssh2'
 import * as certs from '../../../src/main/features/certificates/certificates'
 import * as keys from '../../../src/main/features/keys/ssh-keys'
 
-it('certificates and keys security', async () => {
+// Explicit generous timeout, isolated from the default: this test spawns openssl/ssh-keygen and
+// generates keys, so under full-suite load it must not flake on the 5 s default and hide a real regression.
+it('certificates and keys security', { timeout: 120_000 }, async () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberdog-security-'))
   const shellQuote = s => "'" + s.replace(/'/g, "'\\''") + "'"
   await (async () => {

@@ -115,6 +115,25 @@ describe('log files', () => {
     expect(await logs.read(file, size)).toEqual({ text: 'new\n', size: 4, reset: true })
   })
 
+  it('prunes logs past the retention age, keeping recent and non-log files', () => {
+    const old = path.join(dir, 'srv_2026-10-01_00-00-00.log'),
+      foreign = path.join(dir, 'notes.log'),
+      recent = path.join(dir, 'srv_2026-12-07_00-00-00.log'),
+      keep = path.join(dir, 'notes.txt')
+    fs.writeFileSync(old, 'old')
+    fs.writeFileSync(recent, 'new')
+    fs.writeFileSync(keep, 'keep')
+    fs.writeFileSync(foreign, 'foreign')
+    const oldTime = new Date(2026, 10, 1)
+    fs.utimesSync(old, oldTime, oldTime)
+    fs.utimesSync(foreign, oldTime, oldTime)
+    logs.prune()
+    expect(fs.existsSync(old)).toBe(false)
+    expect(fs.existsSync(recent)).toBe(true)
+    expect(fs.existsSync(keep)).toBe(true)
+    expect(fs.existsSync(foreign)).toBe(true) // not a generated terminal log name
+  })
+
   it.each([
     ['a file outside the folder', () => path.join(os.tmpdir(), 'other.log')],
     ['a file that is not a log', () => path.join(dir, 'notes.txt')],

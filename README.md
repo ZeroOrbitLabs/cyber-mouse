@@ -29,7 +29,7 @@
 - **Folder synchronization.** Keep a local folder in sync with the server: compare with a preview of added, modified and deleted files, or let every save go up on its own.
 - **Services, logs, Docker, Kubernetes and databases.** Start/stop/restart `systemctl` services, read and run cron jobs and systemd timers, follow `journalctl` / Nginx / app logs live, manage Docker containers, browse Kubernetes with the server's `kubectl`, and open the server's databases (PostgreSQL, MySQL / MariaDB, Redis). Test and reload nginx, Apache or sshd configs right from the editor.
 - **Quick actions.** Save bash scripts once, run them on one server or on all open servers. Actions can ask questions (lists, text, buttons), download files and drive Cyber Mouse, and run on their own when a server or a terminal opens.
-- **Many protocols.** SFTP, FTP/FTPS, S3 and compatibles (AWS, Google Cloud Storage, Backblaze B2, Wasabi…), Azure Blob and Files, WebDAV, SMB, Dropbox, OneDrive and Google Drive, all in the same explorer.
+- **Many protocols.** SFTP, FTP/FTPS, WebDAV and SMB, all in the same explorer.
 - **Bastions.** Reach private servers through a reusable bastion, with a route test and fingerprint checks.
 - **Free teams.** Share servers, scripts and paths with roles, invitation links and history. The account is optional.
 - **Secret vaults.** 1Password, Bitwarden, HashiCorp Vault, AWS Secrets Manager, Azure Key Vault and five more: credentials are read at connection time.
@@ -44,14 +44,10 @@ Every protocol opens in the same explorer, with the same tabs, split view, searc
 |---|---|
 | **SFTP / SSH** | Explorer, terminal, health dashboard, services, logs, Docker, processes, SSL certificates and SSH keys. Password, key or SSH agent, and jump hosts through a bastion (see below). |
 | **FTP / FTPS** | Explicit or implicit TLS, option to accept self-signed certificates, streamed uploads, Unix permissions (`SITE CHMOD`), up to three parallel control connections. |
-| **S3 and compatible** | AWS (profiles from `~/.aws`, IAM Identity Center, role assumption), Google Cloud Storage, Backblaze B2, Wasabi, DigitalOcean Spaces, Scaleway or any custom endpoint. Session tokens, multipart uploads above 64 MB, virtual-hosted addressing and **shared links** (presigned URLs, up to 7 days). |
-| **Azure Blob Storage** | Account key, SAS token or Microsoft Entra ID (service principal, device code, Azure CLI), plus read-only SAS **shared links**. |
-| **Azure Files** | File shares of an Azure storage account. |
 | **WebDAV** | Basic, Digest and Bearer-token authentication, automatic scheme detection, option to accept untrusted certificates. |
 | **SMB / Windows shares** | Through the system's own SMB client (`mount_smbfs` on macOS, UNC paths on Windows). |
-| **Dropbox, OneDrive, Google Drive** | OAuth sign-in in your browser. Enter the client ID of your own application, or use the one bundled by the maintainers. |
 
-FTP, S3, Azure, WebDAV and the cloud drives can go through an **HTTP (CONNECT) or SOCKS5 proxy**, with optional credentials. Interrupted transfers can be **resumed**, files can be copied **from one server to another** without staging them on disk, and an optional **local pane** opens this computer's files beside the server.
+FTP and WebDAV can go through an **HTTP (CONNECT) or SOCKS5 proxy**, with optional credentials. Interrupted transfers can be **resumed**, files can be copied **from one server to another** without staging them on disk, and an optional **local pane** opens this computer's files beside the server.
 
 <img src="docs/screenshots/protocols.png" alt="Adding an S3 server: provider, endpoint, region, bucket and credentials" width="100%">
 <img src="docs/screenshots/protocols-list.png" alt="Server list mixing SSH, S3, WebDAV, FTPS, Azure and Google Drive" width="100%">
@@ -75,7 +71,7 @@ Cyber Mouse looks for the clients installed on this computer: **Cyberduck**, **F
 
 <img src="docs/screenshots/home.png" alt="Home page: import cards for Cyberduck, FileZilla, rclone and the SSH config, with the number of servers waiting" width="100%">
 
-Before anything is written, a **summary** lists the new servers (ticked) and the ones already imported (unticked: tick them to update them instead of creating a copy). Groups and folders follow, and SFTP, FTP/FTPS, S3, WebDAV, Azure and cloud drives are recognized.
+Before anything is written, a **summary** lists the new servers (ticked) and the ones already imported (unticked: tick them to update them instead of creating a copy). Groups and folders follow, and SFTP, FTP/FTPS and WebDAV are recognized (cloud storage entries such as S3, Azure or Google Drive are skipped).
 
 <img src="docs/screenshots/import.png" alt="FileZilla import summary: five servers ticked, with their group and recovered passwords" width="100%">
 
@@ -145,7 +141,7 @@ Deleting on the server is off by default. A file only on the server that was nev
 
 The **Sync** button of the right bar lists the synchronized folders of the server with their state (watching, sending, last sync, deletions waiting) and Compare, Watch / Pause, Edit and Delete. A badge in the path bar shows that the folder you browse is synchronized. With the **local pane** open next to the server, a button compares the two folders shown.
 
-Synchronization goes from your computer to the server; it works with every protocol (SFTP, FTP, S3, Azure, WebDAV…).
+Synchronization goes from your computer to the server; it works with every protocol (SFTP, FTP, WebDAV, SMB).
 
 ### Permissions and ownership
 
@@ -441,7 +437,7 @@ Cyber Mouse is open source (MIT): every line that touches your servers and passw
 |---|---|
 | GitHub (`api.github.com`) | Update checks and downloads |
 | Your servers | When you connect |
-| The services you add (S3, Azure, Google Drive, Dropbox, OneDrive, secret vaults…) | When you use them |
+| The services you add (secret vaults…) | When you use them |
 | Supabase (Cyber Mouse account) | Only if you sign in |
 
 **Optional account and team sharing.** With a free account you can share servers, groups, actions and paths with a team. Shared servers carry name, host, port, user and group. The password or key is shared only if *Keep the credential synchronized* stays ticked (it is by default, untick it to keep it on your computer); it is then encrypted with AES-GCM server-side and available to authorized team members. Local servers and secrets read from vaults are never sent.
@@ -528,6 +524,13 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 ## Release notes
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. 
+
+### 2.5.17
+
+- **Terminal log retention:** logs older than 30 days, beyond 200 files or 100 MiB total are deleted automatically (oldest first); logs being written are never touched.
+- **Removed cloud storage backends** (S3, Azure Blob/Files, Dropbox, OneDrive, Google Drive) and their OAuth sign-in to reduce attack surface. Saved servers of those types are kept but no longer connect, with a clear error; SSH, FTP/FTPS, WebDAV, SMB and local files remain.
+- Hardened flaky security/post-quantum tests with explicit timeouts so a real regression is not hidden by load.
+- Existing servers, keys and remembered passphrases are untouched.
 
 ### 2.5.16
 
@@ -784,4 +787,4 @@ The right panel can be narrowed to 290 px (about 60% of its previous minimum wid
 ## Contributors
 
 - **Muse** — implementation, debugging, tests, and release engineering for this fork.
-- **Claude** — independent code review and correctness confirmation (final verdict: GO for 2.5.16).
+- **Claude** — independent code review and correctness confirmation (final verdict: GO for 2.5.17).

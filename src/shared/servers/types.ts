@@ -1,5 +1,7 @@
 // Servers, groups, saved paths and quick actions as the interface sees them (never a secret).
 
+/** s3, azure, azurefiles, dropbox, onedrive and gdrive were removed in 2.5.17; they stay in the union so a saved
+ * server of one of those types is kept (and shown) as it is, never silently connected or deleted. */
 export type ServerType =
   'ssh' | 'ftp' | 's3' | 'azure' | 'azurefiles' | 'webdav' | 'smb' | 'dropbox' | 'onedrive' | 'gdrive' | 'local'
 
@@ -21,10 +23,8 @@ export interface ServerFields {
   port: number
   user?: string
   url?: string
-  region?: string
+  /** the SMB share */
   bucket?: string
-  preset?: string
-  virtualHost?: boolean
   security?: string
   insecureTls?: boolean
   proxyType?: ProxyType
@@ -33,10 +33,6 @@ export interface ServerFields {
   proxyUser?: string
   authMethod?: string
   domain?: string
-  profile?: string
-  azureAuth?: 'key' | 'entra'
-  tenant?: string
-  clientId?: string
   key?: string
   website?: string
   tags?: string[]
@@ -58,6 +54,14 @@ export interface ServerFields {
 export interface StoredServer extends ServerFields {
   authMode?: AuthMode
   pass?: string
+  /** legacy fields of the cloud storage types removed in 2.5.17, kept so a saved record round-trips untouched */
+  region?: string
+  preset?: string
+  virtualHost?: boolean
+  profile?: string
+  azureAuth?: 'key' | 'entra'
+  tenant?: string
+  clientId?: string
   token?: string
   proxyPass?: string
   keyData?: string
@@ -73,7 +77,6 @@ export interface StoredServer extends ServerFields {
 export interface PublicServer extends ServerFields {
   authMode: AuthMode
   hasPass: boolean
-  hasToken: boolean
   hasProxyPass: boolean
   hasSyncedCredential: boolean
   hasStoredKey: boolean
@@ -87,10 +90,7 @@ export interface ServerDraft extends Partial<Omit<ServerFields, 'port' | 'proxyP
   proxyPort?: number | string
   authMode?: AuthMode
   pass?: string
-  token?: string
-  clearToken?: boolean
   proxyPass?: string
-  resetAuth?: boolean
   copyFrom?: string
   syncCredentials?: boolean
   [key: string]: unknown

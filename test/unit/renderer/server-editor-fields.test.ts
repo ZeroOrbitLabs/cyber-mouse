@@ -44,12 +44,12 @@ describe('storage fields', () => {
       ftphost: 'ftp.example.com',
       ftpport: '2121',
       host: 'ssh-host',
-      s3bucket: 'x',
+      smbshare: 'x',
     }
     const payload = storagePayload(values, fields)
     expect(payload).toMatchObject({ type: 'ftp', name: 'Files', host: 'ftp.example.com', port: '2121' })
     expect(payload).not.toHaveProperty('ftphost')
-    expect(payload).not.toHaveProperty('s3bucket')
+    expect(payload).not.toHaveProperty('smbshare')
     expect(payload).not.toHaveProperty('bucket')
   })
 

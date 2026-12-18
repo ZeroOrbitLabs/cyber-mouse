@@ -193,35 +193,6 @@ export async function newSymlink(pane: Pane, target = ''): Promise<void> {
   )
 }
 
-export async function shareLink(pane: Pane, path: string): Promise<void> {
-  const values = await formDialog(
-    t('ctx.share_link'),
-    [
-      {
-        name: 'ttl',
-        label: t('share.expiry'),
-        type: 'select',
-        value: '86400',
-        options: [
-          ['3600', t('share.1h')],
-          ['86400', t('share.1d')],
-          ['604800', t('share.7d')],
-        ],
-      },
-    ],
-    t('btn.copy'),
-  )
-  if (!values) return
-  await runOnPane(
-    pane,
-    async id => {
-      await navigator.clipboard.writeText(await api.invoke('storage:link', id, path, Number(values.ttl)))
-      toast(t('t.link_copied'))
-    },
-    false,
-  )
-}
-
 export const canCopyUrl = (pane: Pane): boolean => !!fileTools.fileUrl(pane.server, '/')
 
 export function copyText(text: string, message?: string): void {

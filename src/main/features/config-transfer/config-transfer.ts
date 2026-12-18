@@ -1,7 +1,7 @@
 // Exporting part of the configuration and merging an imported one: the actions and saved paths of a server follow
 // it (by its ID in the bundle, or by its host, port and user here); what already exists is not added twice.
 import crypto from 'node:crypto'
-import { storageFields } from '../../../shared/servers/server-type'
+import { isRemovedType, storageFields } from '../../../shared/servers/server-type'
 import { serverOptions } from '../servers/server-options'
 import {
   asBundle,
@@ -139,6 +139,11 @@ class Merge {
   }
 
   server(source: Item): void {
+    // a server of a cloud type removed in 2.5.17 is skipped, not imported (and never silently connected)
+    if (isRemovedType(source.type as string | undefined)) {
+      this.skipped++
+      return
+    }
     if (!isText(source.host) || !validPort(source.port)) throw new Error('Invalid server')
     const group = this.groupOfServer(source)
     let existing = this.out.servers.find(server => endpoint(server) === endpoint(source))

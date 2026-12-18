@@ -1,5 +1,5 @@
 // The Mac App Store edition: what the App Sandbox does not allow (self-update, release notes, account and teams,
-// invitation links, secret vaults, SMB and OAuth cloud drives, local terminal, SSH tunnels) stays out of its package,
+// invitation links, secret vaults, SMB, local terminal, SSH tunnels) stays out of its package,
 // code and texts alike. Used by build-tools/mas-edition.ts (the bundles) and build/mas-check.js (the result).
 
 /** source modules (from the repository root) replaced by build/mas/stubs/<stub> */
@@ -7,8 +7,6 @@ const STUBS = {
   'src/main/features/updates/updater.ts': 'updater.ts',
   'src/shared/changelog.json': 'changelog.json',
   'src/main/features/storage/smb-storage.ts': 'smb-storage.ts',
-  'src/main/features/storage/cloud-drives.ts': 'cloud-drives.ts',
-  'src/main/features/storage/oauth.ts': 'oauth.ts',
   'src/main/features/workspace/cloud/cloud-account.ts': 'cloud-account.ts',
   'src/main/features/workspace/config.json': 'cloud-config.json',
   'src/main/features/workspace/invite-links.ts': 'invite-links.ts',
@@ -26,8 +24,7 @@ const REMOVED_KEYS = [
   /^whatsnew\./,
   /^settings\.(tab\.updates|auto_download|update_.+|config_path.*|config_help|copy_confirm|vaults.*|desc\.(updates|vaults|account))$/,
   /^config\.unavailable$/,
-  /^type\.(smb|dropbox|onedrive|gdrive)$/,
-  /^f\.reset_auth$/,
+  /^type\.smb$/,
   /^(account|team|space|shared|history|vault|invite)[._]/,
   /^(tun|tunnel|lterm)\./,
   /^bar\.tunnels$/,

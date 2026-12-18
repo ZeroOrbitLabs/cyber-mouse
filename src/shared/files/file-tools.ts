@@ -70,14 +70,11 @@ const URLS: Record<string, (server: UrlServer, path: string, bucket: string) => 
   ssh: (s, path) => `sftp://${login(s.user)}${s.host}${portOf(s.port, 22)}${path}`,
   ftp: ftpUrl,
   webdav: (s, path) => trimmed(s.url) + path,
-  s3: (_s, path, bucket) => `s3:/${bucket}${path}`,
   smb: (s, path, bucket) => `smb://${s.host}${bucket}${path}`,
-  azure: (s, path, bucket) => (trimmed(s.url) || `https://${s.user}.blob.core.windows.net`) + bucket + path,
-  azurefiles: (s, path, bucket) => (trimmed(s.url) || `https://${s.user}.file.core.windows.net`) + bucket + path,
   local: (_s, path) => 'file://' + path,
 }
 
-/** the address of a file (Copy URL); null when the protocol has none that means something (cloud drives) */
+/** the address of a file (Copy URL); null when the protocol has none that means something */
 export function fileUrl(server: UrlServer, path: string): string | null {
   const url = URLS[server.type || 'ssh']
   const bucket = server.bucket ? '/' + encodeURIComponent(server.bucket) : ''

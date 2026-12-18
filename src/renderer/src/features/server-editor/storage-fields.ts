@@ -7,17 +7,11 @@ import { whenMatches, type FormField, type SelectOption } from '../../ui/dialogs
 export const SERVER_TYPES: Array<readonly [string, string]> = [
   ['ssh', 'type.ssh'],
   ['ftp', 'type.ftp'],
-  ['s3', 'type.s3'],
-  ['azure', 'type.azure'],
-  ['azurefiles', 'type.azurefiles'],
   ['webdav', 'type.webdav'],
 ]
-const PROXIED = ['ftp', 's3', 'azure', 'azurefiles', 'webdav']
-// <mas-omit> SMB and OAuth cloud drives (see build/mas/edition.js)
-const DRIVES = ['dropbox', 'onedrive', 'gdrive']
+const PROXIED = ['ftp', 'webdav']
+// <mas-omit> SMB (see build/mas/edition.js)
 SERVER_TYPES.splice(2, 0, ['smb', 'type.smb'])
-SERVER_TYPES.push(...DRIVES.map(type => [type, 'type.' + type] as const))
-PROXIED.push(...DRIVES)
 // </mas-omit>
 
 export const serverTypeOptions = (): SelectOption[] => SERVER_TYPES.map(([value, key]) => [value, t(key)])
@@ -77,108 +71,6 @@ const smbFields = (s: Server, secret: string): StorageField[] => [
 ]
 // </mas-omit>
 
-const S3_PRESETS: SelectOption[] = [
-  ['gcs', 'Google Cloud Storage'],
-  ['b2', 'Backblaze B2'],
-  ['wasabi', 'Wasabi'],
-  ['do', 'DigitalOcean Spaces'],
-  ['scaleway', 'Scaleway'],
-]
-
-const s3Fields = (s: Server, secret: string, keep: string): StorageField[] => [
-  {
-    name: 'preset',
-    label: t('f.preset'),
-    type: 'select',
-    value: s.preset || '',
-    options: [['', t('preset.aws')], ...S3_PRESETS],
-    types: ['s3'],
-  },
-  {
-    name: 's3url',
-    map: 'url',
-    label: t('f.url_s3'),
-    value: s.url,
-    placeholder: 'https://s3.eu-west-1.amazonaws.com',
-    types: ['s3'],
-  },
-  { name: 'region', label: t('f.region'), value: s.region || '', placeholder: 'us-east-1', types: ['s3'] },
-  { name: 's3bucket', map: 'bucket', label: t('f.bucket'), value: s.bucket, types: ['s3'] },
-  { name: 'virtualHost', label: t('f.virtual_host'), type: 'checkbox', value: !!s.virtualHost, types: ['s3'] },
-  { name: 's3user', map: 'user', label: t('f.access_key'), value: s.user, types: ['s3'] },
-  { name: 's3pass', map: 'pass', label: t('f.secret_key'), type: 'password', placeholder: secret, types: ['s3'] },
-  {
-    name: 'token',
-    label: t('f.session_token'),
-    type: 'password',
-    placeholder: s.hasToken ? keep : t('f.optional'),
-    types: ['s3'],
-  },
-  { name: 'profile', label: t('f.aws_profile'), value: s.profile, placeholder: 'default', types: ['s3'] },
-]
-
-const AZURE = ['azure', 'azurefiles']
-
-const azureFields = (s: Server, secret: string, keep: string): StorageField[] => [
-  {
-    name: 'azurl',
-    map: 'url',
-    label: t('f.url_azure'),
-    value: s.url,
-    placeholder: 'https://account.blob.core.windows.net',
-    types: AZURE,
-  },
-  { name: 'azbucket', map: 'bucket', label: t('f.container'), value: s.bucket, types: ['azure'] },
-  { name: 'afbucket', map: 'bucket', label: t('f.share'), value: s.bucket, types: ['azurefiles'] },
-  {
-    name: 'azauth',
-    map: 'azureAuth',
-    label: t('f.azure_auth'),
-    type: 'select',
-    value: s.azureAuth || 'key',
-    options: [
-      ['key', t('azure.auth_key')],
-      ['entra', t('azure.auth_entra')],
-    ],
-    types: AZURE,
-  },
-  { name: 'azuser', map: 'user', label: t('f.account'), value: s.user, types: AZURE },
-  {
-    name: 'azpass',
-    map: 'pass',
-    label: t('f.account_key'),
-    type: 'password',
-    placeholder: secret,
-    types: AZURE,
-    when: ['azauth', 'key'],
-  },
-  {
-    name: 'tenant',
-    label: t('f.tenant'),
-    value: s.tenant,
-    placeholder: t('f.tenant_ph'),
-    types: AZURE,
-    when: ['azauth', 'entra'],
-  },
-  {
-    name: 'clientId',
-    label: t('f.client_id'),
-    value: s.clientId,
-    placeholder: t('f.client_id_ph'),
-    types: AZURE,
-    when: ['azauth', 'entra'],
-  },
-  {
-    name: 'azsecret',
-    map: 'pass',
-    label: t('f.client_secret'),
-    type: 'password',
-    placeholder: s.hasPass ? keep : t('f.optional'),
-    types: AZURE,
-    when: ['azauth', 'entra'],
-  },
-]
-
 const webdavFields = (s: Server, secret: string): StorageField[] => [
   {
     name: 'davurl',
@@ -228,36 +120,6 @@ const webdavFields = (s: Server, secret: string): StorageField[] => [
   },
 ]
 
-// <mas-omit>
-const driveFields = (s: Server, keep: string): StorageField[] => [
-  {
-    name: 'drvclient',
-    map: 'clientId',
-    label: t('f.app_id'),
-    value: s.clientId,
-    placeholder: t('f.app_id_ph'),
-    types: DRIVES,
-  },
-  {
-    name: 'drvtenant',
-    map: 'tenant',
-    label: t('f.tenant'),
-    value: s.tenant,
-    placeholder: 'common',
-    types: ['onedrive'],
-  },
-  {
-    name: 'gsecret',
-    map: 'token',
-    label: t('f.client_secret'),
-    type: 'password',
-    placeholder: s.hasToken ? keep : t('f.optional'),
-    types: ['gdrive'],
-  },
-  { name: 'drvreset', map: 'resetAuth', label: t('f.reset_auth'), type: 'checkbox', value: false, types: DRIVES },
-]
-// </mas-omit>
-
 /** network: reached through an HTTP (CONNECT) or SOCKS5 proxy */
 const proxyFields = (s: Server, keep: string): StorageField[] => {
   const viaProxy = ['proxyType', ['http', 'socks5']] as const
@@ -297,12 +159,7 @@ export function storageFields(s: Server, keep: string): StorageField[] {
     // <mas-omit>
     ...smbFields(s, secret),
     // </mas-omit>
-    ...s3Fields(s, secret, keep),
-    ...azureFields(s, secret, keep),
     ...webdavFields(s, secret),
-    // <mas-omit>
-    ...driveFields(s, keep),
-    // </mas-omit>
     ...proxyFields(s, keep),
   ]
 }

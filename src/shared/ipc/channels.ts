@@ -51,7 +51,6 @@ export const INVOKE_CHANNELS = [
   'sftp:edit',
   'sftp:extract',
   'sftp:compress',
-  'storage:link',
   'files:kind',
   'files:reveal',
   'files:fetch',

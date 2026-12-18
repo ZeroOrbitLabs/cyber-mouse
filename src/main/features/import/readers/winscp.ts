@@ -1,5 +1,5 @@
-// WinSCP: WinSCP.ini or the registry (same keys). FSProtocol: 0 SCP, 1 SFTP (SCP fallback), 2 SFTP, 5 FTP, 6 WebDAV,
-// 7 S3. Ftps: 0 none, 1 implicit, 2/3 explicit.
+// WinSCP: WinSCP.ini or the registry (same keys). FSProtocol: 0 SCP, 1 SFTP (SCP fallback), 2 SFTP, 5 FTP, 6 WebDAV
+// (7 S3 is skipped: that type was removed in 2.5.17). Ftps: 0 none, 1 implicit, 2/3 explicit.
 import { winscpIsMaster, winscpPassword } from '../client-secrets'
 import { checkSize, decodeText, httpsUrl, ini, joinGroup, type Draft, type Entry } from './common'
 
@@ -17,17 +17,15 @@ function typeOf(values: Record<string, string>, host: string, port: number | und
   return httpTypeOf(protocol, values, host, port)
 }
 
-/** WebDAV (secure with FTPS set or on port 443) and S3 */
+/** WebDAV (secure with FTPS set or on port 443) */
 function httpTypeOf(
   protocol: string,
   values: Record<string, string>,
   host: string,
   port: number | undefined,
 ): Draft | null {
-  if (protocol === '6')
-    return { type: 'webdav', url: httpsUrl(host, port, (values.ftps || '0') !== '0' || port === 443) }
-  if (protocol !== '7') return null
-  return { type: 's3', url: httpsUrl(host, port), region: decodeText(values.s3defaultregion || '') || undefined }
+  if (protocol !== '6') return null
+  return { type: 'webdav', url: httpsUrl(host, port, (values.ftps || '0') !== '0' || port === 443) }
 }
 
 /** the password: plain, or obfuscated with the user and host (unless a master password protects them all) */

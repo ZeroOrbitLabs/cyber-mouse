@@ -59,13 +59,7 @@ import type {
   ServerDraft,
   ServerPatch,
 } from '../servers/types'
-import type {
-  ConfigStatus,
-  ExternalApp,
-  SessionTab,
-  Settings,
-  SettingsPatch,
-} from '../settings/types'
+import type { ConfigStatus, ExternalApp, SessionTab, Settings, SettingsPatch } from '../settings/types'
 import type {
   ConflictAnswer,
   ConflictQuestion,
@@ -154,7 +148,6 @@ export interface InvokeContract {
   'sftp:edit': (connId: string, remote: string, appPath?: string) => void
   'sftp:extract': (connId: string, file: string, toFolder: boolean) => void
   'sftp:compress': (connId: string, dir: string, names: string[], format: ArchiveFormat, out: string) => void
-  'storage:link': (connId: string, path: string, seconds: number) => string
   'files:kind': (connId: string, path: string) => 'dir' | 'file' | null
   'files:reveal': (path: string) => void
   'files:fetch': (connId: string, paths: string[]) => string[]

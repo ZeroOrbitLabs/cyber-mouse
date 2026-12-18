@@ -91,11 +91,6 @@ export function registerBrowsing(ctx: AppContext): void {
       invalidateFolder(files(connId), path, true)
     }
   })
-  handle('storage:link', (connId, path, seconds) => {
-    const access = files(connId)
-    if (!access.link) throw new Error('unsupported')
-    return access.link(path, Number(seconds))
-  })
   handle('sftp:ownership', (connId, file) => ownership(ctx, connId, file))
   handle('sftp:attributes', async (connId, file, attrs) => {
     try {

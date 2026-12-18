@@ -7,10 +7,9 @@ import type { StoredServer } from '@shared/servers/types'
 import type { CommandClient } from './shell'
 import type { WindowHost } from './window-host'
 
-/** SFTP-like file access: ssh2's SFTPWrapper, or object-storage.js over S3, FTP, WebDAV, the local disk… */
+/** SFTP-like file access: ssh2's SFTPWrapper, or object-storage.js over FTP, WebDAV, SMB, the local disk… */
 export interface FileAccess {
   end?(): void
-  link?(path: string, seconds: number): Promise<string>
   symlink?: unknown
   readlink?: unknown
   createReadStream(path: string): NodeJS.ReadableStream & { destroy(error?: Error): void }

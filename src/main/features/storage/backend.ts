@@ -1,5 +1,5 @@
-// The interface every storage protocol implements (S3, Azure, WebDAV, FTP, SMB, cloud drives, the local disk), made to
-// look like an SFTP session by sftp-over.ts. Paths are POSIX-style and absolute ('/a/b').
+// The interface every storage protocol implements (WebDAV, FTP, SMB, the local disk), made to look like an SFTP
+// session by sftp-over.ts. Paths are POSIX-style and absolute ('/a/b').
 import type { Readable } from 'node:stream'
 
 export interface Entry {
@@ -32,40 +32,13 @@ export interface Backend {
   /** an interrupted upload can continue in the middle of the file */
   resumableWrite?: boolean
   chmod?(p: string, mode: number): Promise<unknown>
-  /** a shared link valid `seconds` */
-  link?(p: string, seconds: number): Promise<string>
   close?(): unknown
 }
 
-export type StorageError = Error & { code?: string | number; status?: number; ownerChanged?: boolean; oauth?: string }
+export type StorageError = Error & { code?: string | number; status?: number; ownerChanged?: boolean }
 
 export function storageError(message: string, code: string, status?: number): StorageError {
   return Object.assign(new Error(message), { code, ...(status ? { status } : {}) })
 }
 
 export const notFound = (p: string): StorageError => storageError('No such file: ' + p, 'ENOENT', 404)
-
-export const DIR: Stat = Object.freeze({ dir: true })
-
-/** Files above this size are sent in parts (S3 multipart upload, Azure block list, drive upload sessions). */
-export const PART = 64 * 1024 * 1024
-
-export interface Part {
-  n: number
-  start: number
-  /** inclusive */
-  end: number
-}
-
-export const partsOf = (size: number, part: number): Part[] =>
-  Array.from({ length: Math.ceil(size / part) }, (_, i) => ({
-    n: i + 1,
-    start: i * part,
-    end: Math.min(size, (i + 1) * part) - 1,
-  }))
-
-/** "/bucket/key/name" → the first segment and the rest; with a fixed first segment, the whole path is the rest */
-export function splitRoot(p: string, fixed: string): { root: string; key: string } {
-  const parts = p.split('/').filter(Boolean)
-  return fixed ? { root: fixed, key: parts.join('/') } : { root: parts[0] || '', key: parts.slice(1).join('/') }
-}

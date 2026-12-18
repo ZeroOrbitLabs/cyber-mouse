@@ -39,7 +39,9 @@ it('client imports', async () => {
   assert.strictEqual(parseDuck(duck.replace('>sftp<', '>ftp<')).security, 'none')
   assert.strictEqual(parseDuck(duck.replace('>sftp<', '>ftp-tls<')).security, 'explicit')
   assert.strictEqual(parseDuck(duck.replace('>sftp<', '>ftp-tls<').replace('2222', '990')).security, 'implicit')
-  assert.strictEqual(parseDuck(duck.replace('>sftp<', '>s3<')).url, 'https://10.0.0.5:2222')
+  // the cloud types were removed in 2.5.17: their bookmarks are skipped
+  for (const protocol of ['s3', 'azure', 'dropbox', 'onedrive', 'googledrive'])
+    assert.strictEqual(parseDuck(duck.replace('>sftp<', `>${protocol}<`)), null, protocol)
   assert.strictEqual(parseDuck(duck.replace('>sftp<', '>davs<').replace('2222', '443')).url, 'https://10.0.0.5')
   assert.strictEqual(parseDuck(duck.replace('>sftp<', '>irods<')), null)
 
@@ -130,11 +132,10 @@ HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\my%20box
   const conf = `[box]\ntype = sftp\nhost = h.example\nuser = u\npass = YWFhYWFhYWFhYWFhYWFhYXMaGgIlEQ\n[bucket]\ntype = s3\naccess_key_id = AK\nsecret_access_key = SK\nregion = eu-west-3\n[dav]\ntype = webdav\nurl = https://dav.example/remote.php\nuser = w\n[gd]\ntype = drive\n`
   assert.deepStrictEqual(
     imp.rclone(conf).map(e => [e.name, e.type, e.pass, e.pw]),
+    // the s3 and drive remotes are skipped: those types were removed in 2.5.17
     [
       ['box', 'ssh', 'potato', 'ok'],
-      ['bucket', 's3', 'SK', 'ok'],
       ['dav', 'webdav', undefined, 'none'],
-      ['gd', 'gdrive', undefined, 'external'],
     ],
   )
   {
@@ -154,7 +155,7 @@ HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\my%20box
       () => imp.rclone(text, { master: 'bad' }),
       (e: any) => e.code === 'master_wrong',
     )
-    assert.strictEqual(imp.rclone(text, { master: 'pw' }).length, 4)
+    assert.strictEqual(imp.rclone(text, { master: 'pw' }).length, 2)
   }
 
   // ---------- SecureCRT Password V2 (02 and 03), encoded as SecureCRT does ----------
@@ -287,8 +288,13 @@ HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\my%20box
   assert.strictEqual(normalize({ type: 'ssh', host: 'bad host', user: 'u' }, ev), null)
   assert.strictEqual(normalize({ type: 'ssh', host: 'h', user: 'u', key: '/nonexistent/key' }, ev).keyDropped, true)
   assert.strictEqual(
-    normalize({ type: 's3', host: 's3.amazonaws.com', url: 'https://s3.amazonaws.com', user: 'AK' }, ev).match,
-    's3|s3.amazonaws.com|443|ak',
+    normalize({ type: 'webdav', host: 'dav.example', url: 'https://dav.example/dav', user: 'AK' }, ev).match,
+    'webdav|dav.example|443|ak',
+  )
+  // a removed cloud type never becomes a server
+  assert.strictEqual(
+    normalize({ type: 's3', host: 's3.amazonaws.com', url: 'https://s3.amazonaws.com', user: 'AK' }, ev),
+    null,
   )
   console.log('ok')
 

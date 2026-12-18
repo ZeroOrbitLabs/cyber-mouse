@@ -17,7 +17,7 @@ export interface Jump {
   key?: string
 }
 
-/** a bookmark read: type 'ssh' | 'ftp' | 's3' | 'webdav' | 'azure' | 'azurefiles' | 'dropbox' | 'onedrive' | 'gdrive' */
+/** a bookmark read: type 'ssh' | 'ftp' | 'webdav' (the cloud types were removed in 2.5.17 and are skipped) */
 export interface Entry {
   name: string
   group?: string
@@ -28,7 +28,6 @@ export interface Entry {
   key?: string
   security?: string
   url?: string
-  region?: string
   bucket?: string
   pass?: string
   pw: PasswordState

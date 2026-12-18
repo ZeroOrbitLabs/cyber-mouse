@@ -51,8 +51,7 @@ function networkSummary(state: EditorState, network: Network): string | null {
     return bastion ? `${editorText('viaShort')} ${bastion.name}` : editorText('viaTitle')
   }
   const proxy = state.storage.proxyType
-  if (!proxy || !['ftp', 's3', 'azure', 'azurefiles', 'webdav', 'dropbox', 'onedrive', 'gdrive'].includes(state.type))
-    return null
+  if (!proxy || !['ftp', 'webdav'].includes(state.type)) return null
   if (proxy === 'none') return t('bastion.direct')
   return editorText('proxyVia').replace('{type}', proxy === 'http' ? 'HTTP' : 'SOCKS5')
 }

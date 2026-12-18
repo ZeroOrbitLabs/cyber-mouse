@@ -1,4 +1,4 @@
-// A side is one end of a copy: the local disk (OS paths) or an SFTP-like session (SFTP, FTP, S3, … or the local pane).
+// A side is one end of a copy: the local disk (OS paths) or an SFTP-like session (SFTP, FTP, WebDAV, SMB or the local pane).
 // canRead / canWrite tell whether a transfer can continue in the middle of a file on that end.
 import fs from 'node:fs'
 import path from 'node:path'

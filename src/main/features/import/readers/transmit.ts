@@ -20,7 +20,6 @@ function typeOf(protocol: string, host: string, port: number | undefined): Draft
     if (/implicit/.test(protocol)) security = 'implicit'
     return { type: 'ftp', security, port: port || (security === 'implicit' ? 990 : 21) }
   }
-  if (/s3/.test(protocol)) return { type: 's3', url: httpsUrl(host, port) }
   if (/dav/.test(protocol))
     return { type: 'webdav', url: httpsUrl(host, port, /https|ssl|tls/.test(protocol) || port === 443) }
   return null

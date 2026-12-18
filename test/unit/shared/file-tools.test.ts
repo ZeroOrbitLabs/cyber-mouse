@@ -52,15 +52,11 @@ it('filters names, builds file URLs and selects by typing', async () => {
     fileUrl({ type: 'webdav', url: 'https://dav.test/remote.php/' }, '/Docs/a b'),
     'https://dav.test/remote.php/Docs/a%20b',
   )
-  assert.strictEqual(fileUrl({ type: 's3', bucket: 'site' }, '/img/a.png'), 's3://site/img/a.png')
-  assert.strictEqual(fileUrl({ type: 's3' }, '/site/img/a.png'), 's3://site/img/a.png')
   assert.strictEqual(fileUrl({ type: 'smb', host: 'nas', bucket: 'share' }, '/a'), 'smb://nas/share/a')
-  assert.strictEqual(
-    fileUrl({ type: 'azure', user: 'acct', bucket: 'c' }, '/a'),
-    'https://acct.blob.core.windows.net/c/a',
-  )
   assert.strictEqual(fileUrl({ type: 'local' }, '/C:/Users/me/a.txt'), 'file:///C:/Users/me/a.txt')
-  assert.strictEqual(fileUrl({ type: 'gdrive' }, '/a'), null)
+  // the cloud types removed in 2.5.17 have no file URL
+  for (const type of ['s3', 'azure', 'azurefiles', 'dropbox', 'onedrive', 'gdrive'])
+    assert.strictEqual(fileUrl({ type }, '/a'), null, type)
 
   const list = ['bin', 'config', 'conf.d', 'Cache', 'docs', 'data']
   assert.strictEqual(typeAhead(list, 'con', null), 1)

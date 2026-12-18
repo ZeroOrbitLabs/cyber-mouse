@@ -14,7 +14,6 @@ export interface ImportDraft {
   key?: string
   security?: string
   url?: string
-  region?: string
   bucket?: string
   [field: string]: unknown
 }
@@ -66,7 +65,7 @@ function draftOf(entry: Entry, type: string, user: ImportUser): ImportDraft {
   const draft: ImportDraft = { name, host: String(entry.host || '').trim(), user: String(entry.user || '').trim() }
   if (type !== 'ssh') draft.type = type
   if (entry.port) draft.port = Number(entry.port)
-  for (const key of ['security', 'url', 'region', 'bucket'] as const) if (entry[key]) draft[key] = entry[key]
+  for (const key of ['security', 'url', 'bucket'] as const) if (entry[key]) draft[key] = entry[key]
   return type === 'ssh' ? withSshDefaults(draft, entry, user) : withFtpUser(draft, type)
 }
 

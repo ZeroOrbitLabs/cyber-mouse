@@ -1,14 +1,12 @@
 // Opening file connections: a saved server (SSH or a storage back-end) or this computer (the local pane).
 import crypto from 'node:crypto'
 import os from 'node:os'
-import { clipboard, shell } from 'electron'
 import type { OpenedConnection } from '@shared/files/types'
 import type { StoredServer } from '@shared/servers/types'
 import { isShell } from '../../../shared/servers/server-type'
 import type { AppContext } from '../../core/app-context'
 import type { FileAccess, SshClient } from '../../core/connections'
-import { safeOpenExternal } from '../../core/open-external'
-import { decryptSecret, encryptSecret, keychainAvailable } from '../../core/secrets'
+import { decryptSecret } from '../../core/secrets'
 import { call } from '../../core/shell'
 import { local } from '../storage/local-storage'
 import { open, sftpOver, type StorageServer } from '../storage/object-storage'
@@ -23,11 +21,6 @@ export interface EndpointRef {
   serverId?: string
 }
 
-interface DeviceCode {
-  userCode: string
-  url: string
-}
-
 export class FileConnections {
   constructor(private readonly ctx: AppContext) {}
 
@@ -38,7 +31,7 @@ export class FileConnections {
     let client: SshClient | undefined
     try {
       const server = await servers.resolve(serverId)
-      if (!isShell(server)) return await this.openStorage(server, serverId)
+      if (!isShell(server)) return await this.openStorage(server)
       client = await this.ctx.ssh.connect(server, { ticket })
       // wrapped once, here: folder cache invalidation and larger transfer chunking for every feature
       const sftp = enhanceFileAccess(await call<FileAccess>(client, 'sftp'))
@@ -79,40 +72,13 @@ export class FileConnections {
     return connections.files(id)
   }
 
-  private async openStorage(server: StoredServer, serverId: string): Promise<OpenedConnection> {
+  private async openStorage(server: StoredServer): Promise<OpenedConnection> {
     const started = Date.now()
     const sftp = (await open(server as StorageServer, decryptSecret(server.pass) ?? '', {
-      token: decryptSecret(server.token),
       proxyPass: decryptSecret(server.proxyPass),
-      onDeviceCode: (code: DeviceCode) => this.showDeviceCode(code),
-      openUrl: (url: string) => safeOpenExternal(shell, url),
-      onRefreshToken: (token: string) => this.saveRefreshToken(serverId, token),
     })) as unknown as FileAccess
     const id = crypto.randomUUID()
     this.ctx.connections.add(id, { sftp: enhanceFileAccess(sftp), server, connectMs: Date.now() - started })
     return { id, home: '/' }
-  }
-
-  /** Cloud drives renew their sign-in: the new refresh token replaces the saved one. */
-  private saveRefreshToken(serverId: string, token: string): void {
-    const server = this.ctx.config.servers.find(s => s.id === serverId)
-    if (!server || !keychainAvailable()) return
-    server.pass = encryptSecret(token, this.ctx.t('err.keychain'))
-    this.ctx.config.persistServers()
-  }
-
-  /** Entra ID device sign-in: show the code, open the Microsoft page; the connection resumes once signed in. */
-  private showDeviceCode({ userCode, url }: DeviceCode): void {
-    const { t, window } = this.ctx
-    clipboard.writeText(userCode)
-    safeOpenExternal(shell, url).catch(() => {})
-    window
-      .showMessageBox({
-        type: 'info',
-        buttons: ['OK'],
-        message: t('azure.device_title'),
-        detail: t('azure.device_msg', { code: userCode, url }),
-      })
-      .catch(() => {})
   }
 }

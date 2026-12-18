@@ -1,7 +1,27 @@
 [
   {
-    "version": "2.5.15",
+    "version": "2.5.17",
     "date": "2026-12-18",
+    "notes": [
+      "**Terminal log retention:** logs older than 30 days, beyond 200 files or 100 MiB total are deleted automatically (oldest first); logs being written are never touched.",
+      "**Removed cloud storage backends** (S3, Azure Blob/Files, Dropbox, OneDrive, Google Drive) and their OAuth sign-in to reduce attack surface. Saved servers of those types are kept but no longer connect, with a clear error; SSH, FTP/FTPS, WebDAV, SMB and local files remain.",
+      "Hardened flaky security/post-quantum tests with explicit timeouts so a real regression is not hidden by load.",
+      "Existing servers, keys and remembered passphrases are untouched."
+    ]
+  },
+  {
+    "version": "2.5.16",
+    "date": "2026-12-18",
+    "notes": [
+      "Removed Behavior, Options and Need help from the server editor; stored values are preserved but no longer editable there.",
+      "Removed Import/Export configuration from the welcome screen and sidebar.",
+      "Removed the VS Code SSH config import source.",
+      "Existing servers, keys and remembered passphrases are untouched."
+    ]
+  },
+  {
+    "version": "2.5.15",
+    "date": "2026-12-19",
     "notes": [
       "**Strict post-quantum key exchange** (Settings, off by default): when on, connections offer only `mlkem768x25519-sha256` and fail with a clear error on servers without it, instead of falling back to classical key exchange. Off keeps the previous prefer-post-quantum behavior.",
       "**Removed sign-in/sign-up and cloud accounts**, teams and invitations.",

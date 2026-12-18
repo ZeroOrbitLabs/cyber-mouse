@@ -7,21 +7,17 @@ type ServerLike = Pick<PublicServer, 'type'> & Partial<PublicServer>
 
 export const isShell = (server: ServerLike): boolean => !server.type || server.type === 'ssh'
 
-/** S3 (presigned URL) and Azure (SAS) can hand out time-limited read links. */
-export const canLink = (server: ServerLike): boolean =>
-  server.type === 's3' || (server.type === 'azure' && server.azureAuth !== 'entra')
-
 /** SSH, FTP (SITE CHMOD) and this computer (outside Windows) expose Unix permissions. */
 export const hasPermissions = (server: ServerLike): boolean =>
   isShell(server) || server.type === 'ftp' || (server.type === 'local' && api.platform !== 'win32')
-
-export const isDrive = (server: ServerLike): boolean => ['dropbox', 'onedrive', 'gdrive'].includes(server.type ?? '')
 
 /** The files of this computer, shown in the local pane. */
 export const LOCAL_PANE_SERVER = { id: 'local', type: 'local', name: 'Local' } as const
 
 const withBucket = (server: ServerLike): string => `${server.user}${server.bucket ? '/' + server.bucket : ''}`
 
+// the cloud types removed in 2.5.17 keep a label so a saved server of one of those types still reads sensibly
+// in the list; connecting or editing it gives the removed-type error
 const TARGETS: Partial<Record<string, (server: ServerLike) => string>> = {
   local: () => t('ex.local_name'),
   s3: server => `S3 · ${server.bucket || server.host}`,
@@ -30,9 +26,9 @@ const TARGETS: Partial<Record<string, (server: ServerLike) => string>> = {
   azurefiles: server => `Azure Files · ${withBucket(server)}`,
   ftp: server => `${server.security === 'none' ? 'FTP' : 'FTPS'} · ${server.user}@${server.host}`,
   smb: server => `SMB · ${server.host}/${server.bucket}`,
-  dropbox: () => t('type.dropbox'),
-  onedrive: () => t('type.onedrive'),
-  gdrive: () => t('type.gdrive'),
+  dropbox: () => 'Dropbox',
+  onedrive: () => 'OneDrive',
+  gdrive: () => 'Google Drive',
 }
 
 /** Where the server points, as shown under its name and in dialogs. */

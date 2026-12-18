@@ -2,6 +2,13 @@
 
 All notable changes to Cyber Mouse (this fork) are documented here.
 
+## 2.5.17 — 2026-12-18
+
+- **Terminal log retention cap** (30 days / 200 files / 100 MiB, oldest first, automatic cleanup on session start; open logs and non-log files untouched).
+- **Removed cloud storage backends**: S3, Azure Blob, Azure Files, Dropbox, OneDrive and Google Drive, including OAuth/Entra sign-in, editor fields, presets and import mappings (cloud entries are skipped on import). Saved servers of removed types are preserved in data, display in the list, and fail to connect/edit with a clear "removed in Cyber Mouse 2.5.17" error; nothing is silently connected as WebDAV.
+- **Flaky-test hardening**: security and post-quantum SSH tests carry explicit timeouts instead of the 5 s default.
+- Existing servers, keys and remembered passphrases are untouched.
+
 ## 2.5.16 — 2026-12-18
 
 - **Removed Behavior, Options and Need help from the server editor.** Stored launch preferences (auto-terminal, terminal log, agent forwarding), website, download folder, tags and proxy fields are preserved in existing data but are no longer editable in the editor.
