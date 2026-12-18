@@ -17,11 +17,33 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Stable signing identity is mandatory: an ad-hoc signature changes the
+      # designated requirement every build, so macOS Keychain "Always Allow"
+      # does not survive updates and remembered passphrases prompt again.
+      - name: Import stable signing identity
+        env:
+          SIGN_P12: ${{ secrets.CYBER_MOUSE_SIGN_P12 }}
+          SIGN_PASSWORD: ${{ secrets.CYBER_MOUSE_SIGN_PASSWORD }}
+        run: |
+          test -n "$SIGN_P12"
+          test -n "$SIGN_PASSWORD"
+          trap 'rm -f /tmp/identity.p12' EXIT
+          echo "$SIGN_P12" | base64 --decode > /tmp/identity.p12
+          security create-keychain -p ci build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci build.keychain
+          security set-keychain-settings -lut 21600 build.keychain
+          security list-keychains -d user -s build.keychain $(security list-keychains -d user | tr -d '"')
+          security import /tmp/identity.p12 -k build.keychain -P "$SIGN_PASSWORD" -T /usr/bin/codesign
+          rm -f /tmp/identity.p12
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci build.keychain
+          security find-identity -p codesigning build.keychain | grep -q "Cyber Mouse Signing"
+          echo "CYBER_MOUSE_SIGN_IDENTITY=Cyber Mouse Signing" >> "$GITHUB_ENV"
       - run: npm run dist:mac:universal
       - uses: actions/upload-artifact@v4
         with:
           name: cyber-mouse-macos-universal
           path: |
-            dist/*.dmg
-            dist/*.zip
+            dist/*universal*.dmg
+            dist/*universal*.zip
           if-no-files-found: error
