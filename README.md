@@ -527,7 +527,7 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 ## Release notes
 
-Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
+Cyber Mouse releases are on the [GitHub releases](https://github.com/ZeroOrbitLabs/cyber-mouse/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
 ### 2.5.14
 
