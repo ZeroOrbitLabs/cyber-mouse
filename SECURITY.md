@@ -5,7 +5,7 @@ Cyberdog holds SSH credentials and opens sessions on production servers, so secu
 ## Supported versions
 
 Only the latest release gets security fixes. The app offers updates on its own; please check that you are on the
-[latest release](https://github.com/c6w67s9zjr-star/cyber-mouse/releases/latest) before reporting.
+[latest release](https://github.com/ZeroOrbitLabs/cyber-mouse/releases/latest) before reporting.
 
 ## Reporting a vulnerability
 
@@ -33,7 +33,7 @@ your user account on this computer.
 ## Verifying a release
 
 Cyber Mouse releases are built by GitHub Actions from a tag and published on
-[GitHub Releases](https://github.com/c6w67s9zjr-star/cyber-mouse/releases).
+[GitHub Releases](https://github.com/ZeroOrbitLabs/cyber-mouse/releases).
 This fork has no Apple Developer ID, so its macOS builds are **unsigned**
 (ad-hoc only) and **not notarized** — unlike upstream Cyberdog. Every
 release from v2.4.0 on ships a `SHA256SUMS.txt` of its files; verify before
