@@ -27,17 +27,41 @@ jobs:
         run: |
           test -n "$SIGN_P12"
           test -n "$SIGN_PASSWORD"
-          trap 'rm -f /tmp/identity.p12' EXIT
-          echo "$SIGN_P12" | base64 --decode > /tmp/identity.p12
+          umask 077
+          trap 'rm -f /tmp/identity.p12 /tmp/identity.pem /tmp/identity-legacy.p12' EXIT
+          # macOS base64 wraps at 76 columns; strip whitespace so the
+          # decoder cannot truncate the PKCS#12 blob at a line break.
+          printf '%s' "$SIGN_P12" | tr -d '[:space:]' | base64 --decode > /tmp/identity.p12
+          test -s /tmp/identity.p12
+          # Log only size and algorithms, never secret content, so a bad
+          # secret is distinguishable from a format Security.framework
+          # cannot import (OpenSSL 3 AES/PBKDF2 versus legacy SHA1/3DES).
+          echo "Decoded identity size: $(wc -c < /tmp/identity.p12) bytes"
+          if ! openssl pkcs12 -in /tmp/identity.p12 -info -noout -passin env:SIGN_PASSWORD; then
+            openssl pkcs12 -legacy -in /tmp/identity.p12 -info -noout -passin env:SIGN_PASSWORD
+          fi
           security create-keychain -p ci build.keychain
           security default-keychain -s build.keychain
           security unlock-keychain -p ci build.keychain
           security set-keychain-settings -lut 21600 build.keychain
           security list-keychains -d user -s build.keychain $(security list-keychains -d user | tr -d '"')
-          security import /tmp/identity.p12 -k build.keychain -P "$SIGN_PASSWORD" -T /usr/bin/codesign
+          if ! security import /tmp/identity.p12 -f pkcs12 -k build.keychain -P "$SIGN_PASSWORD" -T /usr/bin/codesign; then
+            echo "Direct import failed; re-exporting with legacy PKCS#12 algorithms"
+            openssl pkcs12 -in /tmp/identity.p12 -passin env:SIGN_PASSWORD -nodes -out /tmp/identity.pem || \
+              openssl pkcs12 -legacy -in /tmp/identity.p12 -passin env:SIGN_PASSWORD -nodes -out /tmp/identity.pem
+            if ! openssl pkcs12 -export -legacy -in /tmp/identity.pem -out /tmp/identity-legacy.p12 -passout env:SIGN_PASSWORD -name "Cyber Mouse Signing"; then
+              rm -f /tmp/identity-legacy.p12
+              openssl pkcs12 -export -in /tmp/identity.pem -out /tmp/identity-legacy.p12 -passout env:SIGN_PASSWORD -name "Cyber Mouse Signing"
+            fi
+            rm -f /tmp/identity.pem
+            openssl pkcs12 -legacy -in /tmp/identity-legacy.p12 -info -noout -passin env:SIGN_PASSWORD || \
+              openssl pkcs12 -in /tmp/identity-legacy.p12 -info -noout -passin env:SIGN_PASSWORD
+            security import /tmp/identity-legacy.p12 -f pkcs12 -k build.keychain -P "$SIGN_PASSWORD" -T /usr/bin/codesign
+            rm -f /tmp/identity-legacy.p12
+          fi
           rm -f /tmp/identity.p12
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci build.keychain
-          security find-identity -p codesigning build.keychain | grep -q "Cyber Mouse Signing"
+          security find-identity -p codesigning build.keychain | grep -q '"Cyber Mouse Signing"'
           echo "CYBER_MOUSE_SIGN_IDENTITY=Cyber Mouse Signing" >> "$GITHUB_ENV"
       - run: npm run dist:mac:universal
       - uses: actions/upload-artifact@v4
