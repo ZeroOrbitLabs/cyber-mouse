@@ -20,8 +20,8 @@ import {
   type UpdateAsset,
 } from './update-version'
 
-const LATEST_RELEASE = 'https://api.github.com/repos/c6w67s9zjr-star/cyber-mouse/releases/latest'
-const RELEASES_PAGE = 'https://github.com/c6w67s9zjr-star/cyber-mouse/releases/latest'
+const LATEST_RELEASE = 'https://api.github.com/repos/ZeroOrbitLabs/cyber-mouse/releases/latest'
+const RELEASES_PAGE = 'https://github.com/ZeroOrbitLabs/cyber-mouse/releases/latest'
 const NO_PACKAGE = 'The release does not contain a compatible update package.'
 
 export interface UpdaterDeps {
@@ -183,7 +183,7 @@ class SelfUpdater implements Updater {
 
   private async offerRelease(release: Release): Promise<void> {
     const version = String(release.tag_name).replace(/^v/, '')
-    const url = /^https:\/\/github\.com\/c6w67s9zjr-star\/cyber-mouse\/releases\//.test(release.html_url ?? '')
+    const url = /^https:\/\/github\.com\/ZeroOrbitLabs\/cyber-mouse\/releases\//.test(release.html_url ?? '')
       ? release.html_url
       : RELEASES_PAGE
     this.offer = {
