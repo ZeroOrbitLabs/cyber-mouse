@@ -1,8 +1,8 @@
 # Cyber Mouse (Cyberdog fork)
 
-Local fork of https://github.com/pickywawa/cyberdog (MIT). Added: opt-in
+Local fork of https://github.com/pickywawa/cyberdog (MIT). Added: permanent
 remembered key passphrases, sealed local configuration, sandbox/IPC
-hardening, separate SSH/SFTP sections, a slow-network accelerator
+hardening, separate SSH/SFTP sections
 and extra colour themes (below).
 
 ## What changed (keep this list current; it is the whole diff)
@@ -48,10 +48,7 @@ and extra colour themes (below).
 - SSH / SFTP sections (2.4.0): a server tab has separate SFTP and SSH
   sections (segmented switch; SSH is full-height), and each server row has
   explicit SFTP and SSH buttons. One multiplexed connection underneath.
-- Slow-network accelerator (2.4.0, Settings > Servers, off by default):
-  SSH compression (zlib@openssh.com), fast AEAD ciphers first, TCP_NODELAY,
-  5s keepalives tolerating 6 misses, 30s handshake timeout. Applies to new
-  connections. Compression helps text/listings, not compressed files.
+- Slow-network accelerator: removed in 2.5.14 (it broke SSH on slow links).
 - Colour themes (2.4.0): rose, peach, ocean, nord, solarized, mono added.
 - Terminal themes (2.5.0): catppuccin, gruvbox, tokyonight, onedark, ayu,
   synthwave, matrix, paper, each with a full ANSI palette
@@ -70,17 +67,20 @@ and extra colour themes (below).
   SFTP download traversal and symlink escape refused, configuration sealed
   in custom/shared/cloud folders too, persistent plaintext banner when no
   keychain. Stale SSH_AUTH_SOCK no longer kills connections.
-- Keychain prompts (2.5.0): safeStorage results are cached per session and
-  remembered passphrases are one encrypted blob (v2, legacy migrated), so
-  each secret touches the Keychain at most once per launch. A failed
-  Keychain read never overwrites stored passphrases. Root cause of
-  "Always Allow" not sticking: ad-hoc signing (no Developer ID) — recent
-  macOS does not persist the grant for a hash-identified app.
-  `build/afterPack.js` signs with `CYBER_MOUSE_SIGN_IDENTITY` when set
+- Keychain prompts (2.5.0, permanent in 2.5.14): safeStorage results are
+  cached per session and remembered passphrases are one encrypted blob (v2,
+  legacy migrated, encrypted `.bak` copy, fsynced atomic writes), so each
+  secret touches the Keychain at most once per launch. A failed/corrupt
+  Keychain read never overwrites stored passphrases. Remembered passphrases
+  survive app close, macOS logout, restart, and update; only the explicit
+  forget action deletes them. Root cause of "Always Allow" not sticking:
+  ad-hoc signing (no Developer ID) — its designated requirement is tied to
+  that build, so macOS cannot track the app identity across updates.
+  `build/afterPack.js` therefore requires `CYBER_MOUSE_SIGN_IDENTITY` in CI
   (stable self-signed identity in CI secrets CYBER_MOUSE_SIGN_P12 /
-  CYBER_MOUSE_SIGN_PASSWORD; workflow snippet in
-  docs/release-verification.md), else ad-hoc. `tools/macos-stable-sign.sh`
-  re-signs the installed app on the owner's Mac so Always Allow sticks.
+  CYBER_MOUSE_SIGN_PASSWORD, imported by `.github/workflows/main.yml`);
+  ad-hoc remains only for local builds. `tools/macos-stable-sign.sh`
+  re-signs an already installed ad-hoc app on the owner's Mac.
 - Host key confirmation (2.4.0): first connect shows the SHA-256 fingerprint
   and asks before trusting/saving; changed keys are refused. Agent forwarding
   stays off by default (per-server opt-in only, as upstream).
@@ -111,12 +111,12 @@ npm run dist:mac               # build the macOS app into dist/
 cd cyberdog
 npm ci
 npm run dist:mac
-open dist/mac-arm64/Cyberdog.app   # or install the .dmg from dist/
+open "dist/mac-universal/Cyber Mouse.app"   # or install the .dmg from dist/
 ```
 
 The build is unsigned (no Apple Developer identity): first launch may need
-right-click → Open, or `xattr -dr com.apple.quarantine /Applications/Cyberdog.app`.
-Note: rebuilding unsigned changes the app's code identity, so macOS may ask
-again for Keychain access ("Cyberdog Safe Storage") after an update, and in
-the worst case stored passphrases become unreadable and must be re-entered
-once (unreadable entries are pruned automatically).
+right-click → Open, or `xattr -dr com.apple.quarantine "/Applications/Cyber Mouse.app"`.
+Note: local unsigned/ad-hoc rebuilds change the app's code identity, so
+macOS may ask again for Keychain access ("Cyber Mouse Safe Storage").
+Release CI must use the stable signing identity; it now fails instead of
+publishing an ad-hoc build that would break passphrase persistence.

@@ -103,6 +103,11 @@ export class SettingsStore {
       // first launch, or an unreadable file: the defaults
     }
     if (this.isMas) Object.assign(this.value, { configPath: '', autoDownload: false, termLogDir: '' })
+    // 2.5.14: the slow-network accelerator is gone; drop its saved flag
+    delete (this.value as unknown as Record<string, unknown>).slowNetwork
+    // 2.5.14: remembered passphrases are permanent across app close, logout,
+    // restart, and update; an old opt-out must not resurrect the bug.
+    this.value.keepPassphrasesAfterSleep = true
     if (!this.value.defaultEditor) this.value.defaultEditor = 'internal'
     this.migrateEditor()
     return this.value
@@ -166,7 +171,6 @@ export class SettingsStore {
       'termLog',
       'termPredictiveEcho',
       'notifyLongTasks',
-      'slowNetwork',
       'biometricLock',
       'keepPassphrasesAfterSleep',
     ] as const

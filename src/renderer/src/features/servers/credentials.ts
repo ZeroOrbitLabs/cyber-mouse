@@ -50,15 +50,13 @@ async function askPassphrase(server: PublicServer): Promise<boolean> {
   for (;;) {
     const values = await formDialog(
       t('keys.unlock'),
-      [
-        { name: 'passphrase', type: 'password', label: t('keys.passphrase_unlock') },
-        { name: 'remember', type: 'checkbox', label: t('keys.remember_passphrase'), value: true },
-      ],
+      [{ name: 'passphrase', type: 'password', label: t('keys.passphrase_unlock') }],
       t('btn.connect'),
     )
     if (!values) return false
     try {
-      await api.invoke('keys:unlock', server.id, String(values.passphrase), values.remember === true)
+      const remembered = await api.invoke('keys:unlock', server.id, String(values.passphrase), true)
+      if (!remembered) toast(t('keys.passphrase_not_remembered'), true)
       return true
     } catch (error) {
       toastError(error)

@@ -94,7 +94,6 @@ export function createContext(platform: Platform): AppContext {
       isMas: platform.isMas,
       isWin: platform.isWin,
       agentForward: serverId => settings.forwardsAgentTo(serverId),
-      slowNetwork: () => settings.current.slowNetwork === true,
       keyHelper,
       gateSignatures: () => settings.current.biometricLock === true && biometricAvailable(),
       confirmHostKey: async (server, fingerprint) => {

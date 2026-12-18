@@ -528,6 +528,10 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
 
+### 2.5.14
+
+- Removed the Slow-network accelerator completely: it broke SSH connections on slow links. Connections use the standard keepalive and handshake settings again.
+
 ### 2.5.8
 
 - Fixed the real root cause of the unlock hang: the lock-screen state was not reactive where the unlock attempt writes it, so after Touch ID (or password, or timeout) succeeded the UI never re-rendered and stayed on "Unlocking…". The state is now reactive at its source, with regression tests proving success, failure, and timeout transitions reach the UI.

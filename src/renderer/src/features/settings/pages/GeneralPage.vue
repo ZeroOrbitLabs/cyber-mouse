@@ -127,11 +127,6 @@ async function importBackup(): Promise<void> {
     :title="t('settings.biometric_lock')"
     :help="t('settings.biometric_lock_help')"
   />
-  <SettingCheck
-    v-model="draft.keepPassphrasesAfterSleep"
-    :title="t('settings.keep_passphrases')"
-    :help="t('settings.keep_passphrases_help')"
-  />
   <SettingField :title="t('backup.title')" :help="t('backup.help')">
     <IconField icon="lock">
       <input v-model="backupPassphrase" type="text" :placeholder="t('backup.passphrase')" autocomplete="new-password" />

@@ -1,5 +1,12 @@
 [
   {
+    "version": "2.5.14",
+    "date": "2026-12-17",
+    "notes": [
+      "Removed the Slow-network accelerator completely: it broke SSH connections on slow links. Connections use the standard keepalive and handshake settings again."
+    ]
+  },
+  {
     "version": "2.5.8",
     "date": "2026-12-14",
     "notes": [

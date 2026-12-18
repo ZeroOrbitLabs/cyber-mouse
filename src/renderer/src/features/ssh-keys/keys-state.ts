@@ -98,9 +98,11 @@ export async function generateKey(session: ServerSession): Promise<void> {
   )
   if (!values) return
   const options = { name: String(values.name), type: String(values.type), comment: String(values.comment) }
-  await whileBusy(state, async () =>
-    setLocalKeys(state, await api.invoke('keys:generate', { ...options, passphrase: String(values.passphrase) })),
-  )
+  await whileBusy(state, async () => {
+    const result = await api.invoke('keys:generate', { ...options, passphrase: String(values.passphrase) })
+    setLocalKeys(state, result.keys)
+    if (result.passphraseNotRemembered) toast(t('keys.passphrase_not_remembered'), true)
+  })
 }
 
 export async function importKey(session: ServerSession): Promise<void> {

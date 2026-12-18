@@ -63,11 +63,9 @@ export interface Settings {
   termPredictiveEcho: boolean
   /** a system notification when a long task ends while the app is in the background */
   notifyLongTasks: boolean
-  /** slow-network accelerator: SSH compression, fast ciphers, patient keepalives (next connections) */
-  slowNetwork: boolean
   /** require Touch ID to unlock the app at launch (macOS with Touch ID) */
   biometricLock: boolean
-  /** reload remembered key passphrases after sleep/screen lock instead of asking again */
+  /** legacy setting: remembered passphrases are always permanent */
   keepPassphrasesAfterSleep: boolean
   serverLaunch: Record<string, LaunchPreferences>
   lastVersion?: string
@@ -100,9 +98,8 @@ export const DEFAULT_SETTINGS: Settings = {
   termLogDir: '',
   termPredictiveEcho: true,
   notifyLongTasks: true,
-  slowNetwork: false,
   biometricLock: false,
-  keepPassphrasesAfterSleep: false,
+  keepPassphrasesAfterSleep: true,
   serverLaunch: {},
 }
 

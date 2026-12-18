@@ -91,6 +91,8 @@ exports.default = async ctx => {
   if (ctx.appOutDir.endsWith('-temp')) return
   const app = path.join(ctx.appOutDir, `${ctx.packager.appInfo.productFilename}.app`)
   const identity = process.env.CYBER_MOUSE_SIGN_IDENTITY || '-'
+  if (identity === '-' && process.env.CI === 'true')
+    throw new Error('CYBER_MOUSE_SIGN_IDENTITY is required in CI: ad-hoc signing breaks macOS Keychain persistence across updates')
   const args = ['--force', '--deep', '--sign', identity]
   // A self-signed identity has no trusted timestamp service; asking for a
   // secure timestamp would fail the build.

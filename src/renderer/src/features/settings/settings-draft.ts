@@ -22,7 +22,6 @@ export type SettingsDraft = Pick<
   | 'termLogDir'
   | 'termPredictiveEcho'
   | 'notifyLongTasks'
-  | 'slowNetwork'
   | 'biometricLock'
   | 'keepPassphrasesAfterSleep'
 >
@@ -47,7 +46,6 @@ export const draftOf = (settings: Settings): SettingsDraft => ({
   termLogDir: settings.termLogDir || '',
   termPredictiveEcho: settings.termPredictiveEcho !== false,
   notifyLongTasks: settings.notifyLongTasks !== false,
-  slowNetwork: !!settings.slowNetwork,
   biometricLock: !!settings.biometricLock,
   keepPassphrasesAfterSleep: !!settings.keepPassphrasesAfterSleep,
 })

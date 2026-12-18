@@ -1664,8 +1664,6 @@
   "backup.exported": "Encrypted backup exported.",
   "backup.touch_id_reason": "export or import the encrypted backup",
   "backup.touch_id_failed": "Device-owner authentication was not confirmed.",
-  "settings.slow_network": "Accélérateur réseau lent",
-  "settings.slow_network_help": "Pour les liens lents : compression SSH, chiffrements rapides, TCP_NODELAY et keepalives patients sur les nouvelles connexions. SFTP et terminaux partagent déjà une connexion multiplexée.",
   "srv.sftp": "Fichiers SFTP",
   "srv.ssh": "Terminal SSH",
   "ws.sftp": "SFTP",
@@ -1689,5 +1687,6 @@
   "startup.failed_title": "Cyber Mouse could not start its interface",
   "startup.failed_detail": "The window failed to load. Retry, or quit and launch Cyber Mouse again. Your servers and settings are untouched.",
   "settings.keep_passphrases": "Keep key passphrases after sleep/lock and app restart",
-  "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again."
+  "settings.keep_passphrases_help": "Save remembered key passphrases in the OS keychain and reload them after wake, unlock, or app restart, instead of asking again.",
+  "keys.passphrase_not_remembered": "Phrase secrète acceptée pour cette session, mais elle n'a pas pu être enregistrée de façon permanente. Elle sera redemandée après le redémarrage."
 }

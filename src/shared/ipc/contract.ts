@@ -245,11 +245,11 @@ export interface InvokeContract {
   'keys:available': () => PrivateKeyInfo[]
   'keys:choose': () => PrivateKeyInfo | null
   'keys:list': () => LocalKey[]
-  'keys:generate': (options: KeyGeneration) => LocalKey[]
+  'keys:generate': (options: KeyGeneration) => { keys: LocalKey[]; passphraseNotRemembered: boolean }
   'keys:import': () => LocalKey[] | null
   'keys:install': (connId: string, keyId: string) => { exists: boolean }
   'keys:use': (serverId: string, keyId: string) => PublicServer[]
-  'keys:unlock': (serverId: string, passphrase: string, remember?: boolean) => void
+  'keys:unlock': (serverId: string, passphrase: string, remember?: boolean) => boolean
   'keys:forget-passphrases': () => void
   'keys:reveal': (keyId: string) => void
   'log:start': (connId: string, spec: LogSpec) => string

@@ -30,11 +30,6 @@ const termOptions = computed(() => options('termAction'))
     :title="t('settings.restore_connections')"
     :help="t('settings.restore_help')"
   />
-  <SettingCheck
-    v-model="draft.slowNetwork"
-    :title="t('settings.slow_network')"
-    :help="t('settings.slow_network_help')"
-  />
   <b class="settings-subtitle">{{ t('launch.title') }}</b>
   <SettingCheck
     v-model="draft.autoTerminal"

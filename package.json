@@ -1,7 +1,7 @@
 {
   "name": "cyber-mouse",
   "productName": "Cyber Mouse",
-  "version": "2.5.13",
+  "version": "2.5.14",
   "description": "A modern SFTP explorer, terminal and server-health dashboard for your SSH servers (macOS, Windows & Linux).",
   "main": "out/main/index.js",
   "scripts": {
@@ -67,15 +67,13 @@
         {
           "target": "dmg",
           "arch": [
-            "arm64",
-            "x64"
+            "universal"
           ]
         },
         {
           "target": "zip",
           "arch": [
-            "arm64",
-            "x64"
+            "universal"
           ]
         }
       ]

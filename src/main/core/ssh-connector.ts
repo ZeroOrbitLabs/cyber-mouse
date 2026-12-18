@@ -33,38 +33,18 @@ export function usableAgentSocket(sock: string | undefined): string | undefined 
 }
 const KEEPALIVE = 15000
 
-/**
- * Slow-network accelerator options. Honest scope: compression shrinks text and
- * directory listings (not already-compressed files), fast AEAD ciphers cut CPU,
- * patient keepalives ride out dropouts, and a longer handshake timeout tolerates
- * high latency. Multiplexing needs nothing here: SFTP and terminals already
- * share this one connection as separate SSH channels.
- */
-export function slowNetworkOptions(enabled: boolean): {
+/** Standard connection timing: no slow-network cipher/compress/kex limits and
+ * no forced TCP_NODELAY. A first-connect fingerprint prompt gets a longer
+ * readyTimeout so it does not race the handshake timeout. */
+export function standardConnectOptions(knownFingerprint: string | undefined): {
   keepaliveInterval: number
   keepaliveCountMax: number
   readyTimeout: number
-  algorithms?: { cipher: string[]; compress: string[]; kex: string[] }
 } {
-  if (!enabled) return { keepaliveInterval: KEEPALIVE, keepaliveCountMax: 3, readyTimeout: READY_TIMEOUT }
   return {
-    keepaliveInterval: 5000,
-    keepaliveCountMax: 12,
-    readyTimeout: 30000,
-    algorithms: {
-      // plain zlib only: delayed zlib@openssh.com breaks ssh2 after auth.
-      // Lightweight kex avoids multi-KB hybrid/PQ handshake flights on lossy links.
-      compress: ['zlib', 'none'],
-      kex: ['curve25519-sha256', 'curve25519-sha256@libssh.org', 'ecdh-sha2-nistp256'],
-      cipher: [
-        'chacha20-poly1305@openssh.com',
-        'aes128-gcm@openssh.com',
-        'aes256-gcm@openssh.com',
-        'aes128-ctr',
-        'aes192-ctr',
-        'aes256-ctr',
-      ],
-    },
+    keepaliveInterval: KEEPALIVE,
+    keepaliveCountMax: 3,
+    readyTimeout: knownFingerprint ? READY_TIMEOUT : 120000,
   }
 }
 
@@ -77,8 +57,6 @@ interface ConnectorDeps {
   isWin: boolean
   /** the user chose to forward the SSH agent to this server (Behaviour page of the server) */
   agentForward: (serverId: string | undefined) => boolean
-  /** the slow-network accelerator is on (Settings > Servers) */
-  slowNetwork: () => boolean
   /** ask the user to confirm a host key fingerprint never seen for this server */
   confirmHostKey: (server: StoredServer, fingerprint: string) => Promise<boolean>
   /** Rust key helper: file keys are held and signed there, not in Electron */
@@ -106,6 +84,8 @@ export interface PendingClient {
 export class SshConnector {
   /** passphrases typed by the user, by key file (or 'cloud:<server id>' for keys from a team) */
   readonly passphrases = new Map<string, string>()
+  /** set by keys registration: reload remembered passphrases from the permanent store */
+  reloadPassphrases: (() => void) | undefined
   readonly pending = new Set<PendingClient>()
   /** one host-key prompt per server, however many connections race to be first */
   private readonly hostKeyPrompts = new Map<string, Promise<boolean>>()
@@ -182,11 +162,22 @@ export class SshConnector {
   ): Promise<void> {
     let privateKey = this.privateKey(server, auth)
     let passphrase = auth?.passphrase || (server.key ? this.passphrases.get(server.key) : undefined)
+    if (!passphrase && server.key && !auth) {
+      try {
+        this.reloadPassphrases?.()
+      } catch {
+        /* store unreadable right now; prompt path below still applies */
+      }
+      passphrase = this.passphrases.get(server.key)
+    }
     let agent = this.agent(auth)
     let agentForward = this.forwardsAgent(server, auth)
     const helper = await this.helperSocket(server, auth, passphrase, agentForward)
     if (helper === 'need-passphrase') {
-      this.passphrases.delete(server.key as string)
+      // Do not drop the remembered passphrase here: the helper can report
+      // need-passphrase for a transient/locked-keychain failure, and the
+      // permanent store must survive sleep, logout, restart, and updates.
+      // A genuinely wrong passphrase is rejected by keys:unlock validation.
       return done.reject(new Error(KEY_PASSPHRASE_REQUIRED))
     }
     if (helper) {
@@ -200,7 +191,6 @@ export class SshConnector {
     const hostKey = { mismatch: false, refused: false }
     const started = Date.now()
     client.on('ready', () => {
-      if (this.deps.slowNetwork()) client.setNoDelay(true)
       Object.assign(client, { connectMs: Date.now() - started })
       done.resolve(client as unknown as SshClient)
     })
@@ -222,9 +212,7 @@ export class SshConnector {
       agent,
       agentForward,
       tryKeyboard: true,
-      ...slowNetworkOptions(this.deps.slowNetwork()),
-      // a first-connect fingerprint prompt must not race the handshake timeout
-      ...(server.fp ? {} : { readyTimeout: 120000 }),
+      ...standardConnectOptions(server.fp),
       hostHash: 'sha256',
       // with hostHash set, ssh2 passes the fingerprint string and a verify callback
       hostVerifier: ((fingerprint: string, verify: (ok: boolean) => void) =>
