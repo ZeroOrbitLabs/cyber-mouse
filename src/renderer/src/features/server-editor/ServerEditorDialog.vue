@@ -6,8 +6,7 @@ import { t } from '../../i18n'
 import { api } from '../../services/api'
 import AppIcon from '../../ui/AppIcon.vue'
 import StandaloneDialog from '../../ui/dialogs/StandaloneDialog.vue'
-import LaunchSection from '../actions/LaunchSection.vue'
-import BastionSection from './BastionSection.vue'
+import BehaviorSection from './BehaviorSection.vue'
 import ConnectionSection from './ConnectionSection.vue'
 import EditorSummary from './EditorSummary.vue'
 import OptionsSection from './OptionsSection.vue'
@@ -130,12 +129,7 @@ const openHelp = (): Promise<void> => api.invoke('link:open', HELP_URL).catch(()
               </div>
               <div class="se-section-body">
                 <ConnectionSection v-if="section.key === 'connection'" />
-                <LaunchSection
-                  v-else-if="section.key === 'behavior'"
-                  v-model="state.launch"
-                  :server="editing ? input.server : null"
-                />
-                <BastionSection v-else-if="section.key === 'bastion'" />
+                <BehaviorSection v-else-if="section.key === 'behavior'" v-model="state.launch" />
                 <OptionsSection v-else />
               </div>
             </section>

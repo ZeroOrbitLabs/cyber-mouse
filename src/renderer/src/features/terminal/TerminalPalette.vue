@@ -2,13 +2,10 @@
 // The command palette of a terminal pane (⌘K / Ctrl+Shift+K, or its button): the quick actions of the server as
 // snippets, then the commands already run on it, filtered by what is typed. Enter types the command in the terminal
 // without running it, ⌘/Ctrl+Enter runs it, Escape gives the keyboard back to the shell.
-import type { QuickAction } from '@shared/servers/types'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { t } from '../../i18n'
 import { api } from '../../services/api'
 import AppIcon from '../../ui/AppIcon.vue'
-import { useQuickActions } from '../actions/actions-store'
-import { actionFor } from '../actions/launch'
 import { clearHistory, historyOf, matching } from './command-history'
 import { historyKey, insertInTerminal, togglePalette, type TerminalDock, type TerminalPane } from './terminal-dock'
 
@@ -16,7 +13,7 @@ const props = defineProps<{ dock: TerminalDock; pane: TerminalPane }>()
 
 interface PaletteItem {
   key: string
-  kind: 'snippet' | 'history'
+  kind: 'history'
   label: string
   text: string
 }
@@ -27,26 +24,11 @@ const query = ref('')
 const index = ref(0)
 const key = historyKey(props.dock, props.pane)
 const history = ref(historyOf(key))
-const actions = useQuickActions()
 
-/** the quick actions of this server (none for this computer: they run on servers) */
-const snippets = computed<PaletteItem[]>(() => {
-  const server = props.dock.server
-  if (!server || props.pane.kind === 'local') return []
-  return actions.actions
-    .filter((action: QuickAction) => actionFor(action, server) && action.script.trim())
-    .map(action => ({
-      key: 's:' + action.id,
-      kind: 'snippet' as const,
-      label: action.name,
-      text: action.script.trim(),
-    }))
-})
 
 const items = computed<PaletteItem[]>(() =>
   matching(
     [
-      ...snippets.value,
       ...history.value.map(command => ({ key: 'h:' + command, kind: 'history' as const, label: '', text: command })),
     ],
     query.value,
@@ -123,7 +105,7 @@ onMounted(() => input.value?.focus())
         @mousemove="index = position"
         @mousedown.prevent="choose(item, $event.metaKey || $event.ctrlKey)"
       >
-        <AppIcon :name="item.kind === 'snippet' ? 'zap' : 'clock'" />
+        <AppIcon name="clock" />
         <span v-if="item.label" class="term-palette-label">{{ item.label }}</span>
         <code>{{ preview(item) }}</code>
       </div>

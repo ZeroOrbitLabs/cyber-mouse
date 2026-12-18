@@ -7,7 +7,6 @@ import { api } from '../../services/api'
 import { confirmChoice } from '../../ui/dialogs/ask'
 import { formDialog, type FormField } from '../../ui/dialogs/form'
 import { toastError } from '../../ui/toast'
-import { useAccount } from '../workspace/account-store'
 
 interface ServerOfPath {
   id: string
@@ -28,7 +27,7 @@ export const useSavedPaths = defineStore('saved-paths', () => {
 
   /** the folders of this server, and those of every server */
   function pathsFor(server: ServerOfPath): { here: SavedPath[]; all: SavedPath[] } {
-    const shown = paths.value.filter(path => useAccount().visibleWith(path, server))
+    const shown = paths.value
     return {
       here: shown.filter(path => path.serverId === server.id),
       all: shown.filter(path => !path.serverId),
@@ -36,7 +35,7 @@ export const useSavedPaths = defineStore('saved-paths', () => {
   }
 
   function formFields(entry: SavedPath | null, server: ServerOfPath, folder: string, everywhere: boolean): FormField[] {
-    const location = useAccount().locationField(entry, server.teamId ?? '')
+    const location = null
     return [
       ...(location ? [location] : []),
       { name: 'name', label: t('paths.name'), value: entry?.name, placeholder: t('paths.name_ph') },

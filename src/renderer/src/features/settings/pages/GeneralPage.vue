@@ -5,7 +5,6 @@ import { onMounted, ref } from 'vue'
 import { LANGS, t } from '../../../i18n'
 import { api } from '../../../services/api'
 import { toast, toastError } from '../../../ui/toast'
-import { useQuickActions } from '../../actions/actions-store'
 import { useSavedPaths } from '../../explorer/saved-paths-store'
 import { useServers } from '../../servers/servers-store'
 import IconField from '../../../ui/settings/IconField.vue'
@@ -87,7 +86,6 @@ async function importBackup(): Promise<void> {
     const servers = useServers()
     servers.servers = result.servers
     servers.groups = result.groups
-    useQuickActions().actions = result.actions
     useSavedPaths().paths = result.paths
     toast(t('config.imported', { ...result.added, skipped: result.skipped }), false, 8000)
   } catch (error) {
@@ -126,6 +124,11 @@ async function importBackup(): Promise<void> {
     v-model="draft.biometricLock"
     :title="t('settings.biometric_lock')"
     :help="t('settings.biometric_lock_help')"
+  />
+  <SettingCheck
+    v-model="draft.strictPostQuantumKex"
+    :title="t('settings.strict_pq_kex')"
+    :help="t('settings.strict_pq_kex_help')"
   />
   <SettingField :title="t('backup.title')" :help="t('backup.help')">
     <IconField icon="lock">

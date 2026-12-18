@@ -5,7 +5,7 @@ import { t } from '../../i18n'
 import { editorText } from './editor-texts'
 import { injectServerEditor } from './use-server-editor'
 
-const { state, scope } = injectServerEditor()
+const { scope } = injectServerEditor()
 </script>
 
 <template>
@@ -24,14 +24,6 @@ const { state, scope } = injectServerEditor()
         <span>{{ choice.label }}</span>
       </label>
     </div>
-    <select
-      v-if="scope.mode.value === 'team' && scope.teams.value.length > 1"
-      :aria-label="editorText('teams')"
-      :value="state.teamId"
-      @change="scope.setTeam(($event.target as HTMLSelectElement).value)"
-    >
-      <option v-for="team in scope.teams.value" :key="team.id" :value="team.id">{{ team.name }}</option>
-    </select>
     <small>{{ editorText(scope.mode.value) }}</small>
   </div>
 </template>

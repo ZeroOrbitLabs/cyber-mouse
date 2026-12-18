@@ -2,6 +2,18 @@
 
 All notable changes to Cyber Mouse (this fork) are documented here.
 
+## 2.5.15 — 2026-12-18
+
+- **Strict post-quantum key exchange** (Settings, off by default): when on, connections offer only `mlkem768x25519-sha256` and fail with a clear error on servers without it, instead of falling back to classical key exchange. Off keeps the previous prefer-post-quantum behavior.
+- **Removed sign-in/sign-up and cloud accounts**, teams and invitations.
+- **Removed secret vaults.**
+- **Removed the in-app updater** and What's new tab; update by downloading a new release.
+- **Removed the Transfers panel and copy-to-server**; explorer download/upload and folder sync remain.
+- **Removed quick actions.**
+- **Removed the built-in code editor** (Monaco); files open in their application, and the database SQL box is a plain text field.
+- Existing servers, keys and remembered passphrases are untouched by the removals.
+
+
 ## 2.5.14 — 2026-12-18
 
 - Removed the Slow-network accelerator completely: it broke SSH connections on slow links. Connections use the standard keepalive and handshake settings again.
@@ -10,6 +22,6 @@ All notable changes to Cyber Mouse (this fork) are documented here.
 - Fixed Keychain prompts returning after updates by signing macOS builds with a stable identity in CI.
 - macOS universal only: one DMG/ZIP for Apple Silicon and Intel.
 
-Older release notes are in the [README](README.md#release-notes) and in `src/shared/changelog.json` (shown in the app's What's new tab).
+Older release notes are in the [README](README.md#release-notes) and in `src/shared/changelog.json` ().
 
-Contributors: @ZeroOrbitLabs (project owner/maintainer), Muse (implementation) and Claude (independent review, GO verdict).
+Contributors: Muse (implementation) and Claude (independent review, GO verdict).

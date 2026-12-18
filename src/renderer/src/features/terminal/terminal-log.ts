@@ -1,4 +1,4 @@
-// The log button of a server's terminal: opens the log of the terminal in the editor of the tab. When the server's
+// The log button of a server's terminal: shows the log file path (built-in editor removed in 2.5.15). When the server's
 // terminals are not logged yet (Settings › Terminal, or the server's Behaviour page), it offers to log them first:
 // for this server only, and starting with the terminals already open.
 import type { PublicServer } from '@shared/servers/types'
@@ -6,8 +6,7 @@ import { t } from '../../i18n'
 import { api } from '../../services/api'
 import { confirmChoice } from '../../ui/dialogs/ask'
 import { toast, toastError } from '../../ui/toast'
-import { launchPrefs, logsTerminals, saveLaunchPrefs } from '../actions/launch'
-import { openLog } from '../editor'
+import { launchPrefs, logsTerminals, saveLaunchPrefs } from './launch-prefs'
 import { serverTarget } from '../servers/server-labels'
 import { sessionOfDock } from './server-terminals'
 import type { TerminalDock, TerminalPane } from './terminal-dock'
@@ -40,7 +39,7 @@ export async function showTerminalLog(dock: TerminalDock): Promise<void> {
     // logging was turned on after this terminal opened
     if (!file && pane) file = await api.invoke('termlog:start', pane.id)
     if (!file) return toast(t('termlog.none'))
-    await openLog(session, file)
+    toast(file)
     // the keyboard stays with the terminal
     pane?.term.focus()
   } catch (error) {

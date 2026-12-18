@@ -65,6 +65,8 @@ export interface Settings {
   notifyLongTasks: boolean
   /** require Touch ID to unlock the app at launch (macOS with Touch ID) */
   biometricLock: boolean
+  /** only mlkem768x25519-sha256 key exchange; no classical fallback */
+  strictPostQuantumKex: boolean
   /** legacy setting: remembered passphrases are always permanent */
   keepPassphrasesAfterSleep: boolean
   serverLaunch: Record<string, LaunchPreferences>
@@ -99,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   termPredictiveEcho: true,
   notifyLongTasks: true,
   biometricLock: false,
+  strictPostQuantumKex: false,
   keepPassphrasesAfterSleep: true,
   serverLaunch: {},
 }

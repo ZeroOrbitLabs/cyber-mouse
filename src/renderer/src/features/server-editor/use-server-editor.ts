@@ -2,7 +2,7 @@
 // components through provide/inject.
 import { computed, inject, provide, reactive, ref, watch, type InjectionKey } from 'vue'
 import { t } from '../../i18n'
-import { launchPrefs, saveLaunchPrefs } from '../actions/launch'
+import { launchPrefs, saveLaunchPrefs } from '../terminal/launch-prefs'
 import { useServers } from '../servers/servers-store'
 import { editorDraft, initialState, isEditing, mergeTags, type EditorInput } from './editor-state'
 import { editorText } from './editor-texts'
@@ -66,8 +66,8 @@ export function useServerEditor(input: EditorInput) {
   const shownFields = computed(() => fields.filter(f => storageFieldShown(f, { type: state.type, ...state.storage })))
 
   const sections = computed(() =>
-    (['connection', 'behavior', 'bastion', 'options'] as const)
-      .filter(key => isSsh.value || (key !== 'behavior' && key !== 'bastion'))
+    (['connection', 'behavior', 'options'] as const)
+      .filter(key => isSsh.value || key !== 'behavior')
       .map(key => ({ key, icon: SECTION_ICONS[key], ...sectionTexts(key) })),
   )
   const active = ref<SectionKey>('connection')

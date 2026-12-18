@@ -5,11 +5,8 @@ import { api } from '../../services/api'
 import * as archiveTools from '@shared/files/archive'
 import * as fileTools from '@shared/files/file-tools'
 import * as shortcuts from '../shortcuts/bindings'
-import { formDialog } from '../../ui/dialogs/form'
 import { tidy, type MenuEntry } from '../../ui/menu/menu'
-import { toastError } from '../../ui/toast'
-import { canLink, hasPermissions, isShell, serverTarget } from '../servers/server-labels'
-import { useServers } from '../servers/servers-store'
+import { canLink, hasPermissions, isShell } from '../servers/server-labels'
 import { explorerHooks } from './explorer-hooks'
 import { copyFiles, duplicateFiles, fileClipboard, folderLabel, pasteFiles } from './file-clipboard'
 import * as files from './file-operations'
@@ -21,31 +18,6 @@ import { fullPath, refreshPane, selectedEntries, type Pane } from './pane'
 export const keyHint = (combo: string): string => shortcuts.label(combo, api.platform === 'darwin')
 
 /** the servers files can be copied to (connection to connection) */
-const copyTargets = () => useServers().servers.filter(server => !server.loading && !server.vaultId)
-
-async function copyToServer(pane: Pane, paths: string[]): Promise<void> {
-  const choices = copyTargets()
-  const preferred = choices.find(server => server.id !== pane.server.id) ?? choices[0]
-  if (!preferred) return
-  const values = await formDialog(
-    t('ctx.copy_to_server'),
-    [
-      {
-        name: 'server',
-        label: t('copy.server'),
-        type: 'select',
-        value: preferred.id,
-        options: choices.map(server => [server.id, `${server.name} — ${serverTarget(server)}`] as const),
-      },
-      { name: 'dir', label: t('copy.dir'), value: '/' },
-    ],
-    t('btn.copy'),
-  )
-  const id = pane.connection.id
-  if (!values || !id) return
-  const dir = String(values.dir).trim() || '/'
-  await api.invoke('transfer:copyToServer', id, paths, String(values.server), dir).catch(toastError)
-}
 
 const pasteItem = (pane: Pane, dir = pane.path): MenuEntry[] =>
   fileClipboard.value && dir
@@ -72,13 +44,8 @@ export function folderItems(pane: Pane, x: number, y: number): MenuEntry[] {
 
 function transferItems(pane: Pane, selection: FileEntry[]): MenuEntry[] {
   if (pane.server.type === 'local') return []
-  const paths = selection.map(entry => fullPath(pane, entry))
   return [
     { label: t('ctx.download'), icon: 'download', run: () => void files.download(pane, selection) },
-    { label: t('ctx.queue'), icon: 'download', run: () => void files.download(pane, selection, true) },
-    ...(copyTargets().length
-      ? [{ label: t('ctx.copy_to_server'), icon: 'upload', run: () => void copyToServer(pane, paths) }]
-      : []),
   ]
 }
 

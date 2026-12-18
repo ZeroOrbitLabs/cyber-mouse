@@ -33,6 +33,9 @@ export function usableAgentSocket(sock: string | undefined): string | undefined 
 }
 const KEEPALIVE = 15000
 
+/** Strict post-quantum mode offers exactly one key exchange; nothing classical to fall back to. */
+export const strictPostQuantumAlgorithms = () => ({ kex: ['mlkem768x25519-sha256'] })
+
 /** Standard connection timing: no slow-network cipher/compress/kex limits and
  * no forced TCP_NODELAY. A first-connect fingerprint prompt gets a longer
  * readyTimeout so it does not race the handshake timeout. */
@@ -63,6 +66,8 @@ interface ConnectorDeps {
   keyHelper?: KeyHelperManager
   /** gate every helper signature behind Touch ID (biometric lock setting) */
   gateSignatures?: () => boolean
+  /** strict post-quantum key exchange: mlkem768x25519-sha256 only, no classical fallback */
+  strictPostQuantumKex?: () => boolean
 }
 
 /** What a presented host key means for a server: known, changed, or first sight. */
@@ -154,6 +159,10 @@ export class SshConnector {
     }
   }
 
+  private kexAlgorithms(): { algorithms?: ReturnType<typeof strictPostQuantumAlgorithms> } {
+    return this.deps.strictPostQuantumKex?.() ? { algorithms: strictPostQuantumAlgorithms() } : {}
+  }
+
   private async start(
     client: Client,
     server: StoredServer,
@@ -212,6 +221,7 @@ export class SshConnector {
       agent,
       agentForward,
       tryKeyboard: true,
+      ...this.kexAlgorithms(),
       ...standardConnectOptions(server.fp),
       hostHash: 'sha256',
       // with hostHash set, ssh2 passes the fingerprint string and a verify callback
@@ -266,6 +276,11 @@ export class SshConnector {
     if (hostKey.refused) return new Error(this.deps.t('hostkey.refused'))
     if (hostKey.mismatch) return new Error(this.deps.t('err.hostkey'))
     if (auth) return new Error(auth.error || 'connection_failed')
+    if (
+      this.deps.strictPostQuantumKex?.() &&
+      /no matching key exchange|key exchange.*no match|unsupported.*kex/i.test(error.message)
+    )
+      return new Error(this.deps.t('err.strict_pq_kex'))
     return error
   }
 

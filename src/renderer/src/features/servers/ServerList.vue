@@ -4,7 +4,6 @@ import { computed, ref } from 'vue'
 import { t } from '../../i18n'
 import AppIcon from '../../ui/AppIcon.vue'
 import { useTabs } from '../tabs/tabs-store'
-import { useAccount } from '../workspace/account-store'
 import GroupRow from './GroupRow.vue'
 import ServerRow from './ServerRow.vue'
 import { serverDrag } from './server-drag'
@@ -13,7 +12,6 @@ import { buildServerList } from './server-list'
 import { useServers } from './servers-store'
 
 const servers = useServers()
-const account = useAccount()
 const tabs = useTabs()
 const overNoGroup = ref(false)
 
@@ -22,7 +20,7 @@ const rows = computed(() =>
     servers: servers.servers,
     groups: servers.groups,
     query: servers.query,
-    scopes: account.scopes,
+    scopes: [],
     labels: {
       favorites: t('fav.title'),
       noGroup: t('grp.none'),

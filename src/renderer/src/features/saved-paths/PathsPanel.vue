@@ -8,12 +8,10 @@ import { loadPane, setBox } from '../explorer/pane'
 import { useSavedPaths } from '../explorer/saved-paths-store'
 import type { ServerSession } from '../server-tab/server-session'
 import PanelLayout from '../server-views/PanelLayout.vue'
-import { useAccount } from '../workspace/account-store'
 
 const props = defineProps<{ session: ServerSession; active: boolean }>()
 
 const saved = useSavedPaths()
-const account = useAccount()
 const groups = computed(() => {
   const { here, all } = saved.pathsFor(props.session.server)
   return [
@@ -49,7 +47,7 @@ const editable = (entry: SavedPath): boolean => !entry.teamId || !!entry.canEdit
         <span class="ps-ic"><AppIcon name="folder" /></span>
         <div class="svc-main">
           <b>{{ entry.name || entry.path }}</b>
-          <small class="dim">{{ account.scopeName(entry) }}</small>
+          <small class="dim">{{ t('team.local_list') }}</small>
           <small v-if="entry.name" class="dim mono">{{ entry.path }}</small>
         </div>
         <span v-if="editable(entry)" class="svc-btns">

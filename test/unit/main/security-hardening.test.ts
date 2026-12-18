@@ -104,18 +104,8 @@ describe('stale SSH agent socket', () => {
   })
 })
 
-import { sumsDigest, verifySumsSignature } from '../../../src/main/features/updates/update-signature'
 import { audit, initAuditLog } from '../../../src/main/core/audit-log'
 
-describe('signed update checksums', () => {
-  it('parses SHA256SUMS and rejects a bad signature', () => {
-    const sums = `${'a'.repeat(64)}  CyberMouse-2.5.2-mac-universal.dmg\n`
-    assert.equal(sumsDigest(sums, 'CyberMouse-2.5.2-mac-universal.dmg'), 'a'.repeat(64))
-    assert.equal(sumsDigest(sums, 'other.dmg'), null)
-    assert.equal(verifySumsSignature(sums, Buffer.alloc(64).toString('base64')), false)
-    assert.equal(verifySumsSignature(sums, 'not-base64!!'), false)
-  })
-})
 
 describe('audit log', () => {
   it('appends JSON lines with mode 600', () => {

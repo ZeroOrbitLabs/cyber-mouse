@@ -1,8 +1,8 @@
 {
   "name": "cyber-mouse",
   "productName": "Cyber Mouse",
-  "version": "2.5.14",
-  "description": "A modern SFTP explorer, terminal and server-health dashboard for your SSH servers (macOS, Windows & Linux).",
+  "version": "2.5.15",
+  "description": "A modern terminal and server-health dashboard for your SSH servers (macOS universal).",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
@@ -35,7 +35,7 @@
   "build": {
     "appId": "online.zero-orbit.cyber-mouse",
     "productName": "Cyber Mouse",
-    "copyright": "Copyright © pickywawa",
+    "copyright": "Copyright \u00a9 pickywawa",
     "artifactName": "CyberMouse-${version}-${os}-${arch}.${ext}",
     "npmRebuild": false,
     "files": [
@@ -164,7 +164,6 @@
     "age-encryption": "^0.3.1",
     "basic-ftp": "^6.2.3",
     "bcrypt-pbkdf": "^1.0.2",
-    "electron-updater": "^6.6.2",
     "js-yaml": "^4.3.2",
     "node-pty": "^1.1.0",
     "ssh2": "1.17.0",
@@ -191,7 +190,6 @@
     "ftp-srv": "^4.6.3",
     "globals": "^17.15.0",
     "jsdom": "^29.1.1",
-    "monaco-editor": "0.57.0",
     "patch-package": "^8.0.1",
     "pinia": "^4.1.0",
     "prettier": "^3.10.2",

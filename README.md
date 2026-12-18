@@ -527,7 +527,18 @@ The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://picky
 
 ## Release notes
 
-Cyber Mouse releases are on the [GitHub releases](https://github.com/ZeroOrbitLabs/cyber-mouse/releases) page. Cyber Mouse also shows these notes in its **What's new** tab, which opens after each update (click the version number beside the logo to open it again).
+Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. 
+
+### 2.5.15
+
+- **Strict post-quantum key exchange** (Settings, off by default): when on, connections offer only `mlkem768x25519-sha256` and fail with a clear error on servers without it, instead of falling back to classical key exchange. Off keeps the previous prefer-post-quantum behavior.
+- **Removed sign-in/sign-up and cloud accounts**, teams and invitations.
+- **Removed secret vaults.**
+- **Removed the in-app updater** and What's new tab; update by downloading a new release.
+- **Removed the Transfers panel and copy-to-server**; explorer download/upload and folder sync remain.
+- **Removed quick actions.**
+- **Removed the built-in code editor** (Monaco); files open in their application, and the database SQL box is a plain text field.
+- Existing servers, keys and remembered passphrases are untouched by the removals.
 
 ### 2.5.14
 
@@ -765,6 +776,5 @@ The right panel can be narrowed to 290 px (about 60% of its previous minimum wid
 
 ## Contributors
 
-- **[@ZeroOrbitLabs](https://github.com/ZeroOrbitLabs)** — project owner and maintainer of this fork.
 - **Muse** — implementation, debugging, tests, and release engineering for this fork.
-- **Claude** — independent code review and correctness confirmation (final verdict: GO for 2.5.14).
+- **Claude** — independent code review and correctness confirmation (final verdict: GO for 2.5.15).

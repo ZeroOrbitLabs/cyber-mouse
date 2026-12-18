@@ -5,7 +5,6 @@ import { confirmChoice } from '../../ui/dialogs/ask'
 import { formDialog } from '../../ui/dialogs/form'
 import type { MenuEntry } from '../../ui/menu/menu'
 import { toastError } from '../../ui/toast'
-import { useAccount } from '../workspace/account-store'
 import { isShell } from './server-labels'
 import { serverHooks } from './server-hooks'
 import { useServers } from './servers-store'
@@ -18,14 +17,14 @@ export const canManage = (server: PublicServer): boolean =>
   !server.vaultId && (!server.teamId || !!server.canEditServers)
 
 export async function groupForm(group?: Group): Promise<void> {
-  const location = useAccount().locationField(group)
+  const location = null
   const values = await formDialog(
     t(group ? 'grp.rename' : 'grp.new'),
     [...(location ? [location] : []), { name: 'name', label: t('grp.name'), value: group?.name }],
     t(group ? 'btn.save' : 'btn.create'),
   )
   if (!values) return
-  const draft = { id: group?.id, name: String(values.name), teamId: values.teamId as string | undefined }
+  const draft = { id: group?.id, name: String(values.name), teamId: group?.teamId }
   await useServers().saveGroup(draft).catch(toastError)
 }
 
@@ -73,7 +72,6 @@ export function serverMenu(server: PublicServer): MenuEntry[] {
   const shell: MenuEntry[] = isShell(server)
     ? [
         { label: t('srv.ssh'), icon: 'terminal', run: () => serverHooks.open(server, { terminal: true }) },
-        { label: t('qa.menu'), icon: 'zap', children: () => serverHooks.quickActions(server) },
       ]
     : []
   const movable = canManage(server) && servers.groupsBeside(server).length > 0
