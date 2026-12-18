@@ -12,4 +12,4 @@ All notable changes to Cyber Mouse (this fork) are documented here.
 
 Older release notes are in the [README](README.md#release-notes) and in `src/shared/changelog.json` (shown in the app's What's new tab).
 
-Contributors: Muse (implementation) and Claude (independent review, GO verdict).
+Contributors: @ZeroOrbitLabs (project owner/maintainer), Muse (implementation) and Claude (independent review, GO verdict).
