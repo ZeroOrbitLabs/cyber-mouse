@@ -1,7 +1,7 @@
 # Verifying a Cyber Mouse release
 
 Cyber Mouse (this fork) publishes macOS universal builds (arm64 + x64) on
-[GitHub Releases](https://github.com/c6w67s9zjr-star/cyber-mouse/releases).
+[GitHub Releases](https://github.com/ZeroOrbitLabs/cyber-mouse/releases).
 Every release from v2.4.0 on ships a `SHA256SUMS.txt` next to the assets.
 
 ## Checksums (SHA-256)
