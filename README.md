@@ -383,7 +383,7 @@ Reach servers that are only visible from a bastion, without opening a terminal o
 
 ## Install
 
-Download the latest macOS universal build from the **[Releases page](https://github.com/c6w67s9zjr-star/cyber-mouse/releases)**. See [CHANGELOG.md](CHANGELOG.md) for every change and bug fix.
+Download the latest macOS universal build from the **[Releases page](https://github.com/ZeroOrbitLabs/cyber-mouse/releases)**. See [CHANGELOG.md](CHANGELOG.md) for every change and bug fix.
 
 Cyber Mouse shows its version beside the logo and highlights new versions with an animated **New** badge: click it to install the update and restart the app. With **Install updates automatically** (Settings › Updates), Cyber Mouse downloads new versions in the background and installs them the next time you quit it. This works with the Windows installer, the macOS app (in a folder you can write to, such as Applications) and the AppImage. The .deb package installs on click, after asking for the administrator password. The other copies (portable Windows build, a macOS app you cannot replace, other Linux packages) download the release package instead: on macOS, Cyber Mouse offers to open the DMG and quit so you can drag the update into Applications.
 
