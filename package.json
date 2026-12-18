@@ -54,7 +54,7 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "c6w67s9zjr-star",
+        "owner": "ZeroOrbitLabs",
         "repo": "cyber-mouse"
       }
     ],
@@ -207,7 +207,7 @@
     "email": "44199439+pickywawa@users.noreply.github.com"
   },
   "license": "MIT",
-  "homepage": "https://github.com/c6w67s9zjr-star/cyber-mouse",
+  "homepage": "https://github.com/ZeroOrbitLabs/cyber-mouse",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/pickywawa/cyberdog.git"
