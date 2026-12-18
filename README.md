@@ -734,3 +734,9 @@ The right panel can be narrowed to 290 px (about 60% of its previous minimum wid
 ## License
 
 [MIT](LICENSE) © pickywawa
+
+## Contributors
+
+- **[@ZeroOrbitLabs](https://github.com/ZeroOrbitLabs)** — project owner and maintainer of this fork.
+- **Muse** — implementation, debugging, tests, and release engineering for this fork.
+- **Claude** — independent code review and correctness confirmation.
