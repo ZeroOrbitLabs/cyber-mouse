@@ -1,33 +1,20 @@
-# Cyberdog: instructions for AI agents
+# Cyber Mouse: instructions for AI agents
 
 ## Releasing a version on GitHub
 
-When asked to release or publish a version, every release ships its release notes: they are shown in the app's
-**What's new** tab after the update, and the release workflow fails without them.
+When asked to release or publish a version, every release ships its release notes: they are published with the GitHub release (there is no in-app updater or What's new tab).
 
 1. Choose the version (semver: fixes only → patch, new features → minor) unless one is given.
 2. Write the release notes **in English only**, at the top of the `## Release notes` section of `README.md`:
    a `### x.y.z` heading followed by `- ` bullets, one line each. Cover every user-visible change since the previous
    tag (`git log vPREVIOUS..HEAD`): what changed for the user and why it matters, not how it was coded. Feature names
-   in **bold**, fixes as `Fixed: …`, issues as `[#n](https://github.com/pickywawa/cyberdog/issues/n)`. Mention when
-   something is not in the Mac App Store edition. Nothing goes in `README.fr.md`.
+   in **bold**, fixes as `Fixed: …`, issues as `[#n](https://github.com/ZeroOrbitLabs/cyber-mouse/issues/n)`. Keep `README.fr.md`, `site/` and `docs/` free of claims for removed features (account/teams, secret vaults, updater, Transfers panel, quick actions, built-in editor, bastions, Behavior/Options, import/export configuration, cloud storage backends).
 3. `npm version x.y.z --no-git-tag-version`: its `version` script (`tools/build-changelog.js`) regenerates
    `src/shared/changelog.json` and stops with an error when the notes of x.y.z are missing.
 4. `npm test` (it includes `node tools/build-changelog.js --check`).
 5. Commit `release: x.y.z` with `package.json`, `package-lock.json`, `README.md` and `src/shared/changelog.json`, then
-   `git tag -a vx.y.z -m "Cyberdog x.y.z"` and push `main`, then the tag. `.github/workflows/release.yml` checks the
-   notes, builds all platforms (macOS signed and notarized) and publishes the GitHub release.
-6. Never upload to the Mac App Store unless explicitly asked.
-
-## Mac App Store edition
-
-`npm run build:mas` bundles the edition without what the App Sandbox does not allow (self-update, release notes,
-local terminal, tunnels, accounts, vaults, SMB and cloud drives), code and texts alike, as `build/mas/edition.js`
-lists it: main-process modules are replaced by `build/mas/stubs`, the interface registers those features under
-`if (!__MAS__)` (a build constant, so their code is left out), `// <mas-omit>` blocks are dropped and the texts of
-removed keys pruned (`build-tools/mas-edition.ts`). A new GitHub-only feature is registered under `!__MAS__` and its
-keys added to `REMOVED_KEYS`; `build/mas-check.js` fails when the bundles would still name the App Store, keep a
-removed text or module, or a vault logo. `npm run dist:mas` builds, checks and packages it.
+   `git tag -a vx.y.z -m "Cyber Mouse x.y.z"` and push. The build workflow is `.github/workflows/main.yml`; releases are **macOS universal only**, signed with the stable self-signed `Cyber Mouse Signing` identity (not Apple Developer ID, not notarized), with `SHA256SUMS.txt`.
+6. Never upload to the Mac App Store unless explicitly asked; there is no Mac App Store edition.
 
 ## Running the app from the sources without touching the user's data
 
@@ -52,11 +39,7 @@ check `app.getPath('userData')` before the app is ready.
 - `npm run dev` starts the app with electron-vite; `npm run build` bundles it into `out/`.
 - `npm run check` runs Prettier, ESLint, the type checks and the unit tests; `npm run test:e2e` builds the app and
   runs the Playwright scenarios of `test/e2e/` against a local OpenSSH server; `npm run test:integration` runs the
-  labs of `test/integration/` (real `sshd` daemons, a local TLS sandbox for the vault protocols).
-- `test/e2e/tour.spec.ts` visits every panel on the Linux lab (`test/db-lab/lab.sh up`: a production-like web server
-  with Docker, databases, certificates and a fake `kubectl`); it is skipped when the lab is down. With
-  `CYBERDOG_SHOTS=<folder>` it saves the screenshots of the site's tour: convert them with
-  `cwebp -q 86 -m 6 <name>.png -o site/assets/tour/<name>.webp` (the steps are listed in `site/app.js`).
+  labs of `test/integration/` (real `sshd` daemons, a local TLS sandbox).
 - Everything is TypeScript, tests included: Vitest files in `test/unit/{main,renderer,shared}`, one named case per
   behaviour (`describe` for a scenario whose cases follow each other). The main-process specs may use `any` for
   loose data; `test/unit/main/ipc-harness.ts` drives the IPC handlers against stub commands and

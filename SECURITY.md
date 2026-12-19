@@ -1,16 +1,16 @@
 # Security policy
 
-Cyberdog holds SSH credentials and opens sessions on production servers, so security reports are handled first.
+Cyber Mouse holds SSH credentials and opens sessions on production servers, so security reports are handled first.
 
 ## Supported versions
 
-Only the latest release gets security fixes. The app offers updates on its own; please check that you are on the
+Only the latest release gets security fixes. There is no in-app updater; please check that you are on the
 [latest release](https://github.com/ZeroOrbitLabs/cyber-mouse/releases/latest) before reporting.
 
 ## Reporting a vulnerability
 
 Please do not open a public issue for a vulnerability. Report it privately through GitHub instead:
-[**Report a vulnerability**](https://github.com/pickywawa/cyberdog/security/advisories/new).
+[**Report a vulnerability**](https://github.com/ZeroOrbitLabs/cyber-mouse/security/advisories/new).
 
 Include what you can of:
 
@@ -24,8 +24,7 @@ unless you prefer otherwise, and the advisory is published after the release is 
 ## Scope
 
 In scope: the desktop app (main process, interface, preload bridge), the way it stores credentials, verifies host
-keys and runs commands on servers, the import of other clients' configurations, the update mechanism and the release
-artifacts.
+keys and runs commands on servers, the import of other clients' configurations and the release artifacts.
 
 Out of scope: vulnerabilities in the servers you connect to, and issues that need an attacker who already controls
 your user account on this computer.
@@ -34,12 +33,11 @@ your user account on this computer.
 
 Cyber Mouse releases are built by GitHub Actions from a tag and published on
 [GitHub Releases](https://github.com/ZeroOrbitLabs/cyber-mouse/releases).
-This fork has no Apple Developer ID, so its macOS builds are **unsigned**
-(ad-hoc only) and **not notarized** — unlike upstream Cyberdog. Every
+This fork has no Apple Developer ID: its macOS builds are signed with a stable
+self-signed identity (`Cyber Mouse Signing`) and are **not notarized**. Every
 release from v2.4.0 on ships a `SHA256SUMS.txt` of its files; verify before
 first launch (full notes in [docs/release-verification.md](docs/release-verification.md)):
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # macOS
-sha256sum -c SHA256SUMS.txt --ignore-missing       # Linux
 ```

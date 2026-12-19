@@ -5,53 +5,53 @@ import html, json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from compare_data import PRODUCTS, CHECKED
 
-BASE = 'https://pickywawa.github.io/cyberdog/'
+BASE = 'https://zeroorbitlabs.github.io/cyber-mouse/'
 SITE = os.path.join(os.path.dirname(__file__), '..', 'site')
-GH = 'https://github.com/pickywawa/cyberdog'
+GH = 'https://github.com/ZeroOrbitLabs/cyber-mouse'
 LANGS = ('en', 'fr')
 HUB = {'en': 'alternatives.html', 'fr': 'alternatives.html'}
 e = html.escape
 
 UI = {
  'en': {'lang_name': 'English', 'home': 'Home', 'alts': 'Alternatives', 'features': 'Features', 'download': 'Download ↓', 'switch': 'FR', 'switch_label': 'Lire en français',
-        'vs': 'CYBERDOG VS', 'cta': 'Download Cyberdog ↓', 'cta2': 'Source code ↗', 'fine': 'macOS, Windows & Linux · Free · MIT',
-        'choose_us': 'Choose Cyberdog if…', 'choose_them': 'Stay with {n} if…', 'table_h': 'Feature by feature', 'table_cap': 'Cyberdog compared with {n}',
+        'vs': 'CYBER MOUSE VS', 'cta': 'Download Cyber Mouse ↓', 'cta2': 'Source code ↗', 'fine': 'macOS universal · Free · MIT',
+        'choose_us': 'Choose Cyber Mouse if…', 'choose_them': 'Stay with {n} if…', 'table_h': 'Feature by feature', 'table_cap': 'Cyber Mouse compared with {n}',
         'feature': 'Feature', 'note': 'Based on public documentation, checked {d}. Products evolve: if something is out of date, please open an issue on GitHub.',
-        'shot_h': 'What Cyberdog looks like', 'shot_alt': 'Cyberdog: SFTP explorer, terminal and server health side by side', 'shot_cap': 'File explorer, terminal and server health in one window.',
-        'faq_h': 'Questions', 'try_h': 'Try Cyberdog', 'try_p': 'Free, open source, no account needed. Your passwords stay on your computer.', 'also': 'Other comparisons',
-        'disc': 'Cyberduck, Termius and WinSCP are trademarks of their respective owners. Cyberdog is an independent project and is not affiliated with or endorsed by them.',
+        'shot_h': 'What Cyber Mouse looks like', 'shot_alt': 'Cyber Mouse: SFTP explorer, terminal and server health side by side', 'shot_cap': 'File explorer, terminal and server health in one window.',
+        'faq_h': 'Questions', 'try_h': 'Try Cyber Mouse', 'try_p': 'Free, open source, no account needed. Your passwords stay on your computer.', 'also': 'Other comparisons',
+        'disc': 'Cyberduck, Termius and WinSCP are trademarks of their respective owners. Cyber Mouse is an independent project and is not affiliated with or endorsed by them.',
         'src': 'Source code', 'support': 'Support', 'privacy': 'Privacy', 'dl_link': './?lang=en#download', 'home_link': './?lang=en', 'feat_link': './?lang=en#features'},
  'fr': {'lang_name': 'Français', 'home': 'Accueil', 'alts': 'Alternatives', 'features': 'Fonctionnalités', 'download': 'Télécharger ↓', 'switch': 'EN', 'switch_label': 'Read in English',
-        'vs': 'CYBERDOG CONTRE', 'cta': 'Télécharger Cyberdog ↓', 'cta2': 'Code source ↗', 'fine': 'macOS, Windows & Linux · Gratuit · MIT',
-        'choose_us': 'Choisissez Cyberdog si…', 'choose_them': 'Restez avec {n} si…', 'table_h': 'Fonction par fonction', 'table_cap': 'Cyberdog comparé à {n}',
+        'vs': 'CYBER MOUSE CONTRE', 'cta': 'Télécharger Cyber Mouse ↓', 'cta2': 'Code source ↗', 'fine': 'macOS universal · Gratuit · MIT',
+        'choose_us': 'Choisissez Cyber Mouse si…', 'choose_them': 'Restez avec {n} si…', 'table_h': 'Fonction par fonction', 'table_cap': 'Cyber Mouse comparé à {n}',
         'feature': 'Fonction', 'note': 'D’après la documentation publique, vérifiée en {d}. Les produits évoluent : si une information est périmée, ouvrez une issue sur GitHub.',
-        'shot_h': 'Cyberdog en images', 'shot_alt': 'Cyberdog : explorateur SFTP, terminal et santé du serveur côte à côte', 'shot_cap': 'Explorateur de fichiers, terminal et santé du serveur dans une seule fenêtre.',
-        'faq_h': 'Questions', 'try_h': 'Essayez Cyberdog', 'try_p': 'Gratuit, open source, sans compte. Vos mots de passe restent sur votre ordinateur.', 'also': 'Autres comparatifs',
-        'disc': 'Cyberduck, Termius et WinSCP sont des marques de leurs propriétaires respectifs. Cyberdog est un projet indépendant, sans lien avec eux et non approuvé par eux.',
+        'shot_h': 'Cyber Mouse en images', 'shot_alt': 'Cyber Mouse : explorateur SFTP, terminal et santé du serveur côte à côte', 'shot_cap': 'Explorateur de fichiers, terminal et santé du serveur dans une seule fenêtre.',
+        'faq_h': 'Questions', 'try_h': 'Essayez Cyber Mouse', 'try_p': 'Gratuit, open source, sans compte. Vos mots de passe restent sur votre ordinateur.', 'also': 'Autres comparatifs',
+        'disc': 'Cyberduck, Termius et WinSCP sont des marques de leurs propriétaires respectifs. Cyber Mouse est un projet indépendant, sans lien avec eux et non approuvé par eux.',
         'src': 'Code source', 'support': 'Support', 'privacy': 'Confidentialité', 'dl_link': '../?lang=fr#download', 'home_link': '../?lang=fr', 'feat_link': '../?lang=fr#features'},
 }
 HUBTXT = {
- 'en': {'title': 'Cyberdog compared with Cyberduck, Termius and WinSCP | Cyberdog',
-        'desc': 'How Cyberdog, a free open-source SSH and SFTP client with a terminal and server health dashboard, compares with Cyberduck, Termius and WinSCP.',
-        'h1': 'Cyberdog compared with other SSH and SFTP clients',
-        'intro': 'Cyberdog is a free, open-source desktop app that puts an SFTP file explorer, a terminal and a server health dashboard in one window, on macOS, Windows and Linux. These pages explain, feature by feature and without hiding where the others are stronger, how it compares with the tools you may use today.',
+ 'en': {'title': 'Cyber Mouse compared with Cyberduck, Termius and WinSCP | Cyber Mouse',
+        'desc': 'How Cyber Mouse, a free open-source SSH and SFTP client with a terminal and server health dashboard, compares with Cyberduck, Termius and WinSCP.',
+        'h1': 'Cyber Mouse compared with other SSH and SFTP clients',
+        'intro': 'Cyber Mouse is a free, open-source desktop app that puts an SFTP file explorer, a terminal and a server health dashboard in one window, on macOS (universal: Apple Silicon and Intel). These pages explain, feature by feature and without hiding where the others are stronger, how it compares with the tools you may use today.',
         'read': 'Read the comparison →',
         'blurb': {'cyberduck': 'The popular file browser for SFTP, FTP and cloud storage.', 'termius': 'The cross-device SSH client with sync and team plans.', 'winscp': 'The reference SFTP client on Windows, strong at scripting.'},
-        'why_h': 'What Cyberdog is built for',
+        'why_h': 'What Cyber Mouse is built for',
         'why': ['One window for files, terminal and server health, over a single SSH connection with no agent on the server.',
-                'More than SFTP: FTP/FTPS, S3-compatible storage, Azure, WebDAV, SMB, Dropbox, OneDrive and Google Drive.',
-                'Bastions with a route test, teams with roles and history, ten secret-vault connectors.',
+                'More than SFTP: FTP/FTPS, WebDAV and SMB. Cloud storage backends were removed to reduce attack surface.',
+                'Local only: no account, teams, secret vaults or bastions. Post-quantum SSH key exchange, with an optional strict mode.',
                 'Free and open source (MIT). Passwords stay in your system keychain. No telemetry.']},
- 'fr': {'title': 'Cyberdog comparé à Cyberduck, Termius et WinSCP | Cyberdog',
-        'desc': 'Comment Cyberdog, client SSH et SFTP gratuit et open source avec terminal et tableau de santé des serveurs, se compare à Cyberduck, Termius et WinSCP.',
-        'h1': 'Cyberdog comparé aux autres clients SSH et SFTP',
-        'intro': 'Cyberdog est une application de bureau gratuite et open source qui réunit un explorateur de fichiers SFTP, un terminal et un tableau de santé des serveurs dans une seule fenêtre, sur macOS, Windows et Linux. Ces pages expliquent, fonction par fonction et sans cacher les points forts des autres, comment il se compare aux outils que vous utilisez peut-être aujourd’hui.',
+ 'fr': {'title': 'Cyber Mouse comparé à Cyberduck, Termius et WinSCP | Cyber Mouse',
+        'desc': 'Comment Cyber Mouse, client SSH et SFTP gratuit et open source avec terminal et tableau de santé des serveurs, se compare à Cyberduck, Termius et WinSCP.',
+        'h1': 'Cyber Mouse comparé aux autres clients SSH et SFTP',
+        'intro': 'Cyber Mouse est une application de bureau gratuite et open source qui réunit un explorateur de fichiers SFTP, un terminal et un tableau de santé des serveurs dans une seule fenêtre, sur macOS (universal : Apple Silicon et Intel). Ces pages expliquent, fonction par fonction et sans cacher les points forts des autres, comment il se compare aux outils que vous utilisez peut-être aujourd’hui.',
         'read': 'Lire le comparatif →',
         'blurb': {'cyberduck': 'Le navigateur de fichiers populaire pour SFTP, FTP et le stockage cloud.', 'termius': 'Le client SSH multi-appareils avec synchronisation et offres d’équipe.', 'winscp': 'Le client SFTP de référence sous Windows, fort en scripts.'},
-        'why_h': 'Ce pour quoi Cyberdog est conçu',
+        'why_h': 'Ce pour quoi Cyber Mouse est conçu',
         'why': ['Une fenêtre pour les fichiers, le terminal et la santé des serveurs, sur une seule connexion SSH, sans agent sur le serveur.',
-                'Plus que SFTP : FTP/FTPS, stockage compatible S3, Azure, WebDAV, SMB, Dropbox, OneDrive et Google Drive.',
-                'Bastions avec test du trajet, équipes avec rôles et historique, dix connecteurs de coffres de secrets.',
+                'Plus que SFTP : FTP/FTPS, WebDAV et SMB. Les stockages cloud ont été supprimés pour réduire la surface d’attaque.',
+                'Local uniquement : aucun compte, aucune équipe, aucun coffre de secrets, aucun bastion. Échange de clés SSH post-quantique, avec mode strict facultatif.',
                 'Gratuit et open source (MIT). Les mots de passe restent dans le trousseau du système. Aucune télémétrie.']},
 }
 
@@ -81,12 +81,12 @@ def header(lang, other_name):
     u = UI[lang]; rel = '../' if lang == 'fr' else ''
     other = 'fr' if lang == 'en' else 'en'
     other_href = ('fr/' if other == 'fr' else '../') + other_name
-    return f'''<header class="header"><a class="brand" href="{u['home_link']}" aria-label="Cyberdog"><img src="{rel}assets/icon.svg" width="34" height="34" alt="">Cyberdog<span class="brand-dot"></span></a><nav aria-label="Navigation"><a href="{u['feat_link']}">{u['features']}</a><a href="{HUB[lang]}">{u['alts']}</a><a href="{GH}" target="_blank" rel="noopener">GitHub ↗</a></nav><div class="nav-end"><a class="lang-link" href="{other_href}" hreflang="{other}" lang="{other}" aria-label="{u['switch_label']}">{u['switch']}</a><a class="button small" href="{u['dl_link']}">{u['download']}</a></div></header>
+    return f'''<header class="header"><a class="brand" href="{u['home_link']}" aria-label="Cyber Mouse"><img src="{rel}assets/icon.svg" width="34" height="34" alt="">Cyber Mouse<span class="brand-dot"></span></a><nav aria-label="Navigation"><a href="{u['feat_link']}">{u['features']}</a><a href="{HUB[lang]}">{u['alts']}</a><a href="{GH}" target="_blank" rel="noopener">GitHub ↗</a></nav><div class="nav-end"><a class="lang-link" href="{other_href}" hreflang="{other}" lang="{other}" aria-label="{u['switch_label']}">{u['switch']}</a><a class="button small" href="{u['dl_link']}">{u['download']}</a></div></header>
 '''
 
 def footer(lang):
     u = UI[lang]; rel = '../' if lang == 'fr' else ''
-    return f'''<footer class="wrap footer"><a class="brand" href="{u['home_link']}"><img src="{rel}assets/icon.svg" width="25" height="25" alt="">Cyberdog</a><span>© 2026 pickywawa · MIT</span><div><a href="{GH}">{u['src']} ↗</a><a href="{GH}/issues">{u['support']} ↗</a><a href="{rel}privacy.html">{u['privacy']}</a><a href="{HUB[lang]}">{u['alts']}</a></div></footer>
+    return f'''<footer class="wrap footer"><a class="brand" href="{u['home_link']}"><img src="{rel}assets/icon.svg" width="25" height="25" alt="">Cyber Mouse</a><span>© 2026 ZeroOrbitLabs · MIT</span><div><a href="{GH}">{u['src']} ↗</a><a href="{GH}/issues">{u['support']} ↗</a><a href="{rel}privacy.html">{u['privacy']}</a><a href="{HUB[lang]}">{u['alts']}</a></div></footer>
 </body></html>
 '''
 
@@ -94,7 +94,7 @@ def others(lang, current):
     items = []
     for key, p in PRODUCTS.items():
         if key == current: continue
-        items.append(f'<a class="chip-link" href="{p["slug"][lang]}">Cyberdog vs {e(p["name"])}</a>')
+        items.append(f'<a class="chip-link" href="{p["slug"][lang]}">Cyber Mouse vs {e(p["name"])}</a>')
     return ''.join(items)
 
 def product_page(lang, key):
@@ -119,7 +119,7 @@ def product_page(lang, key):
 <article class="choose-card"><h2>{u['choose_them'].format(n=e(name))}</h2><ul>{''.join(f'<li>{e(x)}</li>' for x in p['choose_them'][lang])}</ul></article>
 </div></section>
 <section class="wrap section tight"><div class="section-heading"><h2>{u['table_h']}</h2></div>
-<div class="table-scroll" tabindex="0" role="region" aria-label="{u['table_cap'].format(n=e(name))}"><table class="compare-table"><caption class="sr-only">{u['table_cap'].format(n=e(name))}</caption><thead><tr><th scope="col">{u['feature']}</th><th scope="col">{e(name)}</th><th scope="col" class="us">Cyberdog</th></tr></thead><tbody>{rows}</tbody></table></div>
+<div class="table-scroll" tabindex="0" role="region" aria-label="{u['table_cap'].format(n=e(name))}"><table class="compare-table"><caption class="sr-only">{u['table_cap'].format(n=e(name))}</caption><thead><tr><th scope="col">{u['feature']}</th><th scope="col">{e(name)}</th><th scope="col" class="us">Cyber Mouse</th></tr></thead><tbody>{rows}</tbody></table></div>
 <p class="table-note">{u['note'].format(d=CHECKED[lang])}</p></section>
 <section class="wrap section tight"><div class="section-heading"><h2>{u['shot_h']}</h2></div><figure class="app-frame compare-shot"><img src="{rel}assets/hero.png" width="1600" height="1000" alt="{e(u['shot_alt'])}" loading="lazy"><figcaption class="frame-caption"><span>{u['shot_cap']}</span></figcaption></figure></section>
 <section class="wrap section tight prose"><h2>{e(p['moving_h'][lang])}</h2><p>{e(p['moving'][lang])}</p></section>
@@ -132,11 +132,11 @@ def product_page(lang, key):
 def hub_page(lang):
     t = HUBTXT[lang]; u = UI[lang]; rel = '../' if lang == 'fr' else ''
     other = 'fr' if lang == 'en' else 'en'
-    cards = ''.join(f'<article class="feature"><h3>Cyberdog vs {e(p["name"])}</h3><p>{e(t["blurb"][k])}</p><a class="text-link" href="{p["slug"][lang]}">{t["read"]}</a></article>' for k, p in PRODUCTS.items())
+    cards = ''.join(f'<article class="feature"><h3>Cyber Mouse vs {e(p["name"])}</h3><p>{e(t["blurb"][k])}</p><a class="text-link" href="{p["slug"][lang]}">{t["read"]}</a></article>' for k, p in PRODUCTS.items())
     out = head(lang, t['title'], t['desc'], HUB[lang], HUB[other]) + header(lang, HUB[other])
     out += f'''<main id="main">
 <section class="wrap compare-hero"><nav class="breadcrumb" aria-label="Breadcrumb"><a href="{u['home_link']}">{u['home']}</a><span>›</span><span>{u['alts']}</span></nav>
-<p class="eyebrow"><span class="live-dot"></span>CYBERDOG</p><h1>{e(t['h1'])}</h1><p class="intro">{e(t['intro'])}</p>
+<p class="eyebrow"><span class="live-dot"></span>CYBER MOUSE</p><h1>{e(t['h1'])}</h1><p class="intro">{e(t['intro'])}</p>
 <div class="hero-actions"><a class="button" href="{u['dl_link']}">{u['cta']}</a><a class="text-link" href="{GH}" target="_blank" rel="noopener">{u['cta2']}</a></div><p class="fine">{u['fine']}</p></section>
 <section class="wrap section tight"><div class="feature-grid">{cards}</div></section>
 <section class="wrap section tight prose"><h2>{e(t['why_h'])}</h2><ul>{''.join(f'<li>{e(x)}</li>' for x in t['why'])}</ul><p class="disclaimer">{u['disc']}</p></section>

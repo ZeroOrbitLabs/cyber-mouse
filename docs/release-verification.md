@@ -10,7 +10,6 @@ Download the asset and `SHA256SUMS.txt` into the same folder, then:
 
 ```sh
 shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # macOS
-sha256sum -c SHA256SUMS.txt --ignore-missing       # Linux
 ```
 
 Each downloaded file must report `OK`. If a file reports `FAILED`, delete it
@@ -30,21 +29,19 @@ and upload `SHA256SUMS.txt` with the assets
 
 ## Signing notes (read before first launch)
 
-- **This fork has no Apple Developer ID.** The macOS builds are **unsigned**
-  (ad-hoc signature only, `CSC_IDENTITY_AUTO_DISCOVERY=false` in CI) and are
-  **not notarized**. This differs from upstream Cyberdog, whose releases are
-  signed and notarized — see [release-signing.md](release-signing.md) for how
-  that setup works if a Developer ID is ever added here.
+- **This fork has no Apple Developer ID.** Builds are signed with the stable
+  self-signed `Cyber Mouse Signing` identity and are **not notarized**
+  (see [release-signing.md](release-signing.md)).
 - Because of that, macOS Gatekeeper will warn on first launch. Verify the
   checksum first (above), then right-click the app and choose **Open**, or
   remove the quarantine flag yourself:
   `xattr -dr com.apple.quarantine "/Applications/Cyber Mouse.app"`.
-- `codesign --verify` will only confirm the ad-hoc signature is intact; it
-  cannot tie the build to a named developer. The checksum + the GitHub
+- `codesign --verify` confirms the self-signed signature is intact; it cannot
+  tie the build to an Apple-verified developer. The checksum + the GitHub
   release page are the trust anchor for this fork.
-- Rebuilding/reinstalling an unsigned build changes the app's code identity,
-  so macOS may ask again for Keychain access after an update, and stored key
-  passphrases may need to be re-entered once (see [FORK.md](../FORK.md)).
+- The stable signing identity keeps the Keychain decision across updates, so
+  remembered passphrases survive updates (see [FORK.md](../FORK.md)). A local
+  ad-hoc rebuild has a different identity and may prompt for Keychain access.
 
 ## Automating checksums in CI
 

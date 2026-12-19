@@ -23,34 +23,29 @@
 ## Why Cyber Mouse?
 
 - **A real file explorer.** Browse any server like a local folder: sortable columns, clickable path, drag & drop, copy / cut / paste between servers, a transfer queue that asks what to do with existing files, instant remote search, name filter, split view, properties, archives created and extracted on the server, and keyboard shortcuts for everything.
-- **Built-in editor.** Double-click a file to edit it in the editor of VS Code, with syntax colours, tabs and split view. Encodings and line endings are kept as they are.
-- **Terminal included.** One click opens an SSH terminal under the explorer, already in the folder you are browsing, or let it open on its own when the server opens.
+- **Terminal included.** One click opens an SSH terminal under the explorer, already in the folder you are browsing.
 - **Server health at a glance.** Online/offline, CPU, RAM, load, disks with alerts, uptime and SSH latency.
 - **Folder synchronization.** Keep a local folder in sync with the server: compare with a preview of added, modified and deleted files, or let every save go up on its own.
-- **Services, logs, Docker, Kubernetes and databases.** Start/stop/restart `systemctl` services, read and run cron jobs and systemd timers, follow `journalctl` / Nginx / app logs live, manage Docker containers, browse Kubernetes with the server's `kubectl`, and open the server's databases (PostgreSQL, MySQL / MariaDB, Redis). Test and reload nginx, Apache or sshd configs right from the editor.
-- **Quick actions.** Save bash scripts once, run them on one server or on all open servers. Actions can ask questions (lists, text, buttons), download files and drive Cyber Mouse, and run on their own when a server or a terminal opens.
-- **Many protocols.** SFTP, FTP/FTPS, WebDAV and SMB, all in the same explorer.
-- **Bastions.** Reach private servers through a reusable bastion, with a route test and fingerprint checks.
-- **Free teams.** Share servers, scripts and paths with roles, invitation links and history. The account is optional.
-- **Secret vaults.** 1Password, Bitwarden, HashiCorp Vault, AWS Secrets Manager, Azure Key Vault and five more: credentials are read at connection time.
-- **Share your setup.** Export groups, servers, actions and paths to ZIP. Import from Cyberduck, FileZilla, WinSCP, Transmit, WebSSH, MobaXterm, SecureCRT, PuTTY, Tabby, rclone and your SSH config, passwords included when the client allows it.
+- **Services, logs, Docker, Kubernetes and databases.** Start/stop/restart `systemctl` services, read and run cron jobs and systemd timers, follow `journalctl` / Nginx / app logs live, manage Docker containers, browse Kubernetes with the server's `kubectl`, and open the server's databases (PostgreSQL, MySQL / MariaDB, Redis).
+- **Many protocols.** SFTP, FTP/FTPS, WebDAV and SMB, all in the same explorer. Cloud storage backends (S3, Azure, Dropbox, OneDrive, Google Drive) were removed in 2.5.17.
+- **Post-quantum SSH.** Key exchange prefers `mlkem768x25519-sha256`; an optional strict mode (Settings, off by default) offers only that algorithm and fails clearly on servers without it. Remembered key passphrases are stored permanently in the macOS Keychain and survive quitting, log out, restart and updates; only the explicit Forget action deletes them.
+- **Local only.** No account, no sign-in, no teams, no secret vaults, no telemetry and no in-app updater: update by downloading a new release.
+- **Bring your servers.** Import from Cyberduck, FileZilla, WinSCP, Transmit, WebSSH, MobaXterm, SecureCRT, PuTTY, Tabby and rclone, passwords included when the client allows it.
 - **11 themes and 14 languages**, and tabs for as many servers as you like.
 
 ## Supported protocols
 
-Every protocol opens in the same explorer, with the same tabs, split view, search, drag & drop and transfer manager. Terminal, health, services, logs and Docker are for SSH servers.
+Every protocol opens in the same explorer, with the same tabs, split view, search and drag & drop. Terminal, health, services, logs and Docker are for SSH servers.
 
 | Protocol | What you get |
 |---|---|
-| **SFTP / SSH** | Explorer, terminal, health dashboard, services, logs, Docker, processes, SSL certificates and SSH keys. Password, key or SSH agent, and jump hosts through a bastion (see below). |
+| **SFTP / SSH** | Explorer, terminal, health dashboard, services, logs, Docker, processes, SSL certificates and SSH keys. Password, key or SSH agent. Connections are direct: bastion/jump-host routing was removed, and a saved server that still carries it fails with a clear error instead of connecting directly. |
 | **FTP / FTPS** | Explicit or implicit TLS, option to accept self-signed certificates, streamed uploads, Unix permissions (`SITE CHMOD`), up to three parallel control connections. |
 | **WebDAV** | Basic, Digest and Bearer-token authentication, automatic scheme detection, option to accept untrusted certificates. |
-| **SMB / Windows shares** | Through the system's own SMB client (`mount_smbfs` on macOS, UNC paths on Windows). |
+| **SMB / Windows shares** | Through macOS's own SMB client (`mount_smbfs`). |
 
-FTP and WebDAV can go through an **HTTP (CONNECT) or SOCKS5 proxy**, with optional credentials. Interrupted transfers can be **resumed**, files can be copied **from one server to another** without staging them on disk, and an optional **local pane** opens this computer's files beside the server.
+FTP and WebDAV can go through an **HTTP (CONNECT) or SOCKS5 proxy**, with optional credentials. Interrupted transfers can be **resumed**, files can be copied **from one server to another**, and an optional **local pane** opens this computer's files beside the server.
 
-<img src="docs/screenshots/protocols.png" alt="Adding an S3 server: provider, endpoint, region, bucket and credentials" width="100%">
-<img src="docs/screenshots/protocols-list.png" alt="Server list mixing SSH, S3, WebDAV, FTPS, Azure and Google Drive" width="100%">
 
 ## Coming from Cyberduck, WinSCP, FileZilla or Termius?
 
@@ -58,20 +53,19 @@ Bring your servers along in a few clicks, and find your habits under another nam
 
 | You used | In Cyber Mouse |
 |---|---|
-| Cyberduck bookmarks, *Edit with* | The server list with groups and favorites, the [built-in editor](#built-in-editor), or *Edit with…* that uploads every save |
+| Cyberduck bookmarks, *Edit with* | The server list with groups and favorites, and *Edit with…* that uploads every save |
 | WinSCP's two panels, *Keep remote directory up to date* | Split view and the local pane, [folder synchronization](#folder-synchronization) |
-| FileZilla's site manager and transfer queue | Groups, and a [transfer queue](#transfer-manager-and-remote-navigation) that asks what to do with existing files and resumes |
-| Termius hosts, snippets and jump hosts | Servers, [quick actions](#quick-actions) on one or all open servers, [bastions](#bastions-jump-hosts) |
+| FileZilla's site manager and transfer queue | Groups, and a [transfer queue](#transfers-and-remote-navigation) that asks what to do with existing files and resumes |
+| Termius hosts and snippets | Servers with groups and favorites, and the built-in terminal (no snippets, no jump hosts) |
 
-The comparisons say where the others are better too: [Cyber Mouse vs Cyberduck](https://pickywawa.github.io/cyberdog/cyberduck-alternative.html) · [Cyber Mouse vs WinSCP](https://pickywawa.github.io/cyberdog/winscp-alternative.html) · [Cyber Mouse vs Termius](https://pickywawa.github.io/cyberdog/termius-alternative.html).
 
 ### Import from other clients
 
-Cyber Mouse looks for the clients installed on this computer: **Cyberduck**, **FileZilla**, **WinSCP**, **Transmit**, **WebSSH**, **MobaXterm**, **SecureCRT**, **PuTTY**, **Tabby**, **rclone** and your **SSH config** (the one VS Code Remote-SSH reads). The home page shows a card for each one with the number of servers still to import (highlighted until they are all in), and the import menu lists them too. Any of them can also be read from a file (*Import → From a file*), for example a WinSCP INI from [Tools → Export/Backup configuration](https://winscp.net/eng/docs/config).
+Cyber Mouse looks for the clients installed on this computer: **Cyberduck**, **FileZilla**, **WinSCP**, **Transmit**, **WebSSH**, **MobaXterm**, **SecureCRT**, **PuTTY**, **Tabby** and **rclone**. The home page shows a card for each one with the number of servers still to import (highlighted until they are all in), and the import menu lists them too. Any of them can also be read from a file (*Import → From a file*), for example a WinSCP INI from [Tools → Export/Backup configuration](https://winscp.net/eng/docs/config).
 
-<img src="docs/screenshots/home.png" alt="Home page: import cards for Cyberduck, FileZilla, rclone and the SSH config, with the number of servers waiting" width="100%">
+<img src="docs/screenshots/home.png" alt="Home page: import cards for Cyberduck, FileZilla and rclone, with the number of servers waiting" width="100%">
 
-Before anything is written, a **summary** lists the new servers (ticked) and the ones already imported (unticked: tick them to update them instead of creating a copy). Groups and folders follow, and SFTP, FTP/FTPS and WebDAV are recognized (cloud storage entries such as S3, Azure or Google Drive are skipped).
+Before anything is written, a **summary** lists the new servers (ticked) and the ones already imported (unticked: tick them to update them instead of creating a copy). Groups and folders follow, and SFTP, FTP/FTPS and WebDAV are recognized (cloud storage entries such as S3, Azure or Google Drive are skipped, as those backends were removed in 2.5.17).
 
 <img src="docs/screenshots/import.png" alt="FileZilla import summary: five servers ticked, with their group and recovered passwords" width="100%">
 
@@ -80,12 +74,11 @@ Before anything is written, a **summary** lists the new servers (ticked) and the
 | Cyberduck | Yes | No: they are in the macOS keychain |
 | FileZilla | Yes | Yes, except with a master password |
 | WebSSH | Yes | Yes |
-| VS Code / `~/.ssh/config` | Yes | This file has none |
 | Transmit | Yes | No: they are in the keychain |
-| WinSCP | Yes (Windows) | Yes, except with a master password |
+| WinSCP | From a file (Windows-only client) | Yes, except with a master password |
 | rclone | Yes | Yes, even from an encrypted config (its password is asked) |
 | SecureCRT | Yes | Yes (passphrase asked if needed) |
-| MobaXterm | Yes (Windows) | Yes, with its master password |
+| MobaXterm | From a file (Windows-only client) | Yes, with its master password |
 | PuTTY | Yes, and `.reg` files | PuTTY does not save any |
 | Tabby | Yes | No: they are in its own vault |
 | Termius, Commander One | No | Termius encrypts its hosts with no export; Commander One's storage is unknown |
@@ -100,7 +93,7 @@ Folders first, colored icons by file type, resizable columns, multi-selection (�
 
 **Clickable path**: click a folder of the path to go there; click the current folder (or ⌘/Ctrl-L) to type a path. **Rename** by clicking the name of the selected file again (the name is selected without its extension), with F2 or from the right-click menu.
 
-**Copy, cut and paste** (⌘C / ⌘X / ⌘V, Ctrl on Windows and Linux) between folders, panes and servers; ⌘D duplicates, *Move to…* asks for a destination. Drag onto a folder to move, or from one pane to another to copy directly between two servers.
+**Copy, cut and paste** (⌘C / ⌘X / ⌘V) between folders, panes and servers; ⌘D duplicates, *Move to…* asks for a destination. Drag onto a folder to move, or from one pane to another to copy directly between two servers.
 
 **Name filter**: a discreet filter (`*.log, node_modules`) hides what you don't need, hidden files included. **Properties** (⌘I) gives the size of a folder.
 
@@ -120,13 +113,13 @@ Folders first, colored icons by file type, resizable columns, multi-selection (�
 
 **Everything is resizable**: drag the edge of the server list, of the right-hand panel, of the terminal or between the two explorers. Sizes are remembered.
 
-### Transfer manager and remote navigation
+### Transfers and remote navigation
 
-The explorer footer shows the current upload or download. Click it to open the **transfer queue**: up to 10 transfers at the same time (*Settings → General*), pause and resume, priorities, reorder, retry failed transfers, and *Queue / Failed / Done* tabs with progress, speed, remaining time, start and end times and duration. Downloads can be added to the queue without starting. Folder transfers include nested files, and interrupted transfers can be **resumed**.
+Uploads and downloads run through an internal transfer queue (up to 10 at the same time, *Settings → General*); there is no Transfers panel (removed in 2.5.15). Folder transfers include nested files, and interrupted transfers can be **resumed**.
 
 When a file **already exists** at the destination, Cyber Mouse asks: overwrite, overwrite if newer, overwrite if the size differs, resume, keep both or skip, with *do the same for the next files*.
 
-Finished downloads, in the queue and in the *Downloaded* notification, have a **Show in Finder / Explorer** button that reveals the file on your computer.
+Finished downloads have a **Show in Finder** button in the *Downloaded* notification.
 
 The path field supports `~` and `~/…` for the connected user’s home directory. Entering a file path opens its parent folder and selects that file. Saved paths are available immediately after startup, including in the path dropdown.
 
@@ -151,19 +144,19 @@ The file group is preserved. Changes use your SSH account’s permissions; denie
 
 ### Keyboard shortcuts
 
-| | macOS | Windows / Linux |
-|---|---|---|
-| Refresh | ⌘R or F5 | Ctrl+R or F5 |
-| Move / extend the selection | ↑ ↓, ⇧↑ ⇧↓ | ↑ ↓, Shift+↑ Shift+↓ |
-| Open, parent folder, back | Enter, ⌘↑, ⌘[ | Enter, Ctrl+↑, Ctrl+[ |
-| Select all, rename, delete | ⌘A, F2, ⌘⌫ | Ctrl+A, F2, Delete |
-| Copy, cut, paste, duplicate | ⌘C, ⌘X, ⌘V, ⌘D | Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+D |
-| New folder, new file | ⇧⌘N, ⌥⌘N | Ctrl+Shift+N, Ctrl+Alt+N |
-| Edit the path, copy the path, properties | ⌘L, ⇧⌘C, ⌘I | Ctrl+L, Ctrl+Shift+C, Ctrl+I |
-| Search the server | ⌘F | Ctrl+F |
-| Tabs | ⌘1…9, Ctrl+Tab, ⌘W | Ctrl+1…9, Ctrl+Tab, Ctrl+W |
-| Toggle the terminal | Ctrl+` | Ctrl+` |
-| All shortcuts | ⌘/ | Ctrl+/ |
+| | macOS |
+|---|---|
+| Refresh | ⌘R or F5 |
+| Move / extend the selection | ↑ ↓, ⇧↑ ⇧↓ |
+| Open, parent folder, back | Enter, ⌘↑, ⌘[ |
+| Select all, rename, delete | ⌘A, F2, ⌘⌫ |
+| Copy, cut, paste, duplicate | ⌘C, ⌘X, ⌘V, ⌘D |
+| New folder, new file | ⇧⌘N, ⌥⌘N |
+| Edit the path, copy the path, properties | ⌘L, ⇧⌘C, ⌘I |
+| Search the server | ⌘F |
+| Tabs | ⌘1…9, Ctrl+Tab, ⌘W |
+| Toggle the terminal | Ctrl+` |
+| All shortcuts | ⌘/ |
 
 Tab moves from one pane to the other, and typing the start of a name selects it. Inside the terminal, Ctrl keys stay with the shell.
 
@@ -173,9 +166,8 @@ Click a server (or press Enter on a focused server) to open it. An animated Cybe
 
 Add servers with a name, host, login and password (or rely on your SSH agent / key). Drag them to reorder, sort A→Z, and **import your servers from the clients you already use** in one click. The welcome page walks you through the options.
 
-The server editor has one page per topic: **Connection** (type, host, login, password or key), **Behavior**, **Bastion** and **Options**. A summary on the right sums up the server, and **Test the connection** checks it before you save, with each step shown.
+The server editor has a single **Connection** page (type, host, login, password or key). The former Behavior, Bastion and Options pages were removed; stored values from them are preserved in existing data but are no longer editable. A summary on the right sums up the server, and **Test the connection** checks it before you save, with each step shown. Server types are SSH, FTP/FTPS, WebDAV and SMB; a saved server of a removed cloud type stays in the list but connecting or editing it fails with a clear "removed in Cyber Mouse 2.5.17" error.
 
-<img src="docs/screenshots/server-editor.png" alt="Server editor, Behavior page: open the terminal automatically and run Disk report at connection, with the summary and the Test the connection button" width="100%">
 
 Keep a long list tidy: **groups** (collapsible, remembered between launches), **favorites** (★ on a server or a whole group: they float to the top under a *Favorites* separator), a **live search** box (🔍) that filters servers and groups as you type, and **Duplicate** in the right-click menu to create a new server pre-filled from an existing one. Drag a server onto a group to move it.
 
@@ -185,19 +177,9 @@ Right-click a server and choose **Duplicate** to open a prefilled form without c
 
 <img src="docs/screenshots/server-menu.png" alt="Server context menu with the Duplicate action" width="100%">
 
-## Built-in editor
+## Editing files
 
-Double-click a file (or press Enter) to open it in an editor inside Cyber Mouse, the one of VS Code (Monaco): syntax colours for about 80 languages, search and replace, multiple cursors and VS Code shortcuts. Several files open in tabs, side by side if you like, with minimap and line-wrap buttons. ⌘S / Ctrl+S saves to the server, ⌘W / Ctrl+W closes.
-
-<img src="docs/screenshots/editor.png" alt="Built-in editor: server.js open next to the file explorer, with tabs for docker-compose.yml and nginx.conf" width="100%">
-
-<img src="docs/screenshots/editor-split.png" alt="Built-in editor split side by side: server.js and nginx.conf" width="100%">
-
-Files keep their encoding (UTF-8 with or without BOM, UTF-16, Windows-1252) and their line endings. A file changed on the server in the meantime is never overwritten without asking. Binary files and files over 10 MB open in your usual application instead.
-
-**Test and reload, from the editor**: for a configuration file Cyber Mouse knows — nginx, Apache, `sshd_config`, HAProxy, Caddy, systemd units, Docker Compose and sudoers — a bar under the tabs shows the service and its state, with **Test** (`nginx -t`, `apachectl configtest`, `sshd -t`, `haproxy -c`, `caddy validate`, `systemd-analyze verify`, `docker compose config`, `visudo -c`), **Reload**, **Restart** and **Save and apply**: save, test, then reload only if the test passes. Errors are underlined on their line, a click jumps there, and **Restore previous version** puts back what was on the server before your last save. `sudo` is used as for services; `sshd` is only reloaded, never restarted, so open sessions stay up.
-
-**Edit with…** downloads the file, opens it in VS Code, Cursor, Sublime Text, Notepad++, TextEdit… (whatever is installed) and **uploads it back every time you save**.
+There is no built-in code editor (removed in 2.5.15). **Edit with…** downloads the file, opens it in VS Code, Cursor, Sublime Text, TextEdit… (whatever is installed) and **uploads it back every time you save**. Double-clicking a file opens it in its usual application.
 
 <img src="docs/screenshots/menu.png" alt="Context menu with Edit with submenu" width="100%">
 
@@ -205,38 +187,15 @@ Files keep their encoding (UTF-8 with or without BOM, UTF-16, Windows-1252) and 
 
 The terminal opens under the explorer, starts in the current folder and stays open while you switch panels. Drag the splitter to resize it.
 
-**When a server opens**, Cyber Mouse can do the routine for you: **open the terminal automatically**, run a quick action **at connection** (its result appears in the Quick actions view) and type an action's script **into each new terminal**, e.g. to `cd` into a folder or load an environment. Set it for every server in *Settings → Servers*, or for one server in the **Behavior** page of its editor.
-
-## Quick actions
-
-Save your everyday bash snippets (restart a stack, clean logs, disk report…) next to your servers. Run one on the current server, or on **every open server at once**, and read each output right in the panel. Export your actions to a zip and share them with your team.
-
-<img src="docs/screenshots/actions.png" alt="Quick actions" width="100%">
-
-**Cyber Mouse commands.** A line printed by an action drives the app once the script has run: `cyberdog:download /path` downloads a file to this computer, `cyberdog:open /path` opens a file in the editor or a folder in the explorer, `cyberdog:terminal [/path]` opens the terminal, `cyberdog:refresh` refreshes the explorer, `cyberdog:notify text` shows a message, `cyberdog:url https://…` opens a link.
-
-**Actions that ask.** Print a form and stop; Cyber Mouse shows it, then runs the script again with each answer in its variable:
-
-```bash
-if [ -z "$FILE" ]; then
-  echo "cyberdog:title Download a log"
-  echo "cyberdog:select FILE|Application"
-  echo "cyberdog:option FILE|/app/log/wildfly-ideophm/debug.log|ideophm"
-  echo "cyberdog:option FILE|/app/log/wildfly-ideolink/debug.log|ideolink"
-  exit 0
-fi
-echo "cyberdog:download $FILE"
-```
-
-`cyberdog:input VAR|Label|default` asks for text and `cyberdog:buttons VAR|Question|Yes=yes|No=no` shows buttons. Actions can be made for a single server, and a right-click on a server lists its actions to run them directly. An action can also run on its own when a server or a terminal opens (see [Terminal](#terminal-right-where-you-work)).
+Terminal logs are kept for at most 30 days, 200 files and 100 MiB in total; older logs are deleted automatically, oldest first, and a log being written is never deleted.
 
 ## Server tools
 
-Everything below lives in the right-hand bar of an SSH server, beside the explorer, and works through a bastion too.
+Everything below lives in the right-hand bar of an SSH server, beside the explorer.
 
 ### Server health dashboard
 
-Click the 📈 button in the right-hand toolbar (the terminal, health, services, logs, Docker and quick-action buttons all live there). Every 10 seconds you get:
+Click the 📈 button in the right-hand toolbar (the terminal, health, services, logs and Docker buttons all live there). Every 10 seconds you get:
 
 - **Online / offline** status and the time of the last check
 - **CPU, memory, swap and system load**
@@ -280,7 +239,7 @@ The 📦 button lists your containers with live **CPU / RAM usage**, lets you **
 
 ### Databases
 
-The database button of the right bar: PostgreSQL, MySQL / MariaDB and Redis are found on their own, installed as services or running in Docker containers, and opened with the server's own clients (`psql`, `mysql`, `redis-cli`) over SSH: no port to open, nothing to install. Most of the time no password is needed: `sudo -u postgres` (peer authentication), MariaDB's root through its socket, the user and password a container was started with. A login can also be typed per database (kept encrypted). Each database shows an **overview** (version, uptime, connections, size, cache hits), a **read-only data browser** (databases, tables with their size and rows, 100 rows per page, structure and indexes; Redis keys with their type, TTL and value), an **SQL editor** (read only by default, enforced by the server too; writing is asked for and confirmed), the **sessions** with their running query (cancel it, end the session), **users and rights**, the server's **log**, and **backups** (`pg_dump`, `mysqldump`, Redis RDB, gzipped into `~/cyberdog-backups` on the server, then downloaded in one click).
+The database button of the right bar: PostgreSQL, MySQL / MariaDB and Redis are found on their own, installed as services or running in Docker containers, and opened with the server's own clients (`psql`, `mysql`, `redis-cli`) over SSH: no port to open, nothing to install. Most of the time no password is needed: `sudo -u postgres` (peer authentication), MariaDB's root through its socket, the user and password a container was started with. A login can also be typed per database (kept encrypted). Each database shows an **overview** (version, uptime, connections, size, cache hits), a **read-only data browser** (databases, tables with their size and rows, 100 rows per page, structure and indexes; Redis keys with their type, TTL and value), an **SQL box** (plain text field, read only by default, enforced by the server too; writing is asked for and confirmed), the **sessions** with their running query (cancel it, end the session), **users and rights**, the server's **log**, and **backups** (`pg_dump`, `mysqldump`, Redis RDB, gzipped into `~/cyberdog-backups` on the server, then downloaded in one click).
 
 ### SSL certificates and SSH keys
 
@@ -294,7 +253,7 @@ Expiry alerts can be set to **7, 14, 30, 60 or 90 days**, with separate states f
 
 **SSH key manager** generates local **Ed25519** or **RSA 4096** keys, with an optional passphrase, in `~/.ssh/cyberdog`. Import an existing `.pub` file, display or copy the public key and SHA-256 fingerprint, or reveal the local file. Private keys are never sent to the server.
 
-**Install on this server** appends the public key to the connected account’s `~/.ssh/authorized_keys`, preserving existing keys and avoiding duplicates. **Use for this server** selects the local private key for future connections without interrupting the current connection. Required passphrases are requested and kept only in memory until the app closes.
+**Install on this server** appends the public key to the connected account’s `~/.ssh/authorized_keys`, preserving existing keys and avoiding duplicates. **Use for this server** selects the local private key for future connections without interrupting the current connection. A remembered passphrase is stored permanently in the macOS Keychain and is never asked for again; only the explicit Forget action deletes it.
 
 The SSH key manager also lists public keys authorized on the current server from `~/.ssh/authorized_keys`, with their SHA-256 fingerprints. These are shown separately from locally managed keys. Reading requires permission on the remote file; private keys are never read from the server.
 
@@ -304,17 +263,17 @@ The ⚙️ button at the bottom of the right bar switches it to **configuration 
 
 ## Settings
 
-The **Settings** button beside the language selector — or **Cyber Mouse → Settings…** on macOS — groups language, theme, default editor and update preferences, one page per topic (General, Servers, Quick actions, Explorer, Transfers, Editor…). You can also select an external configuration folder to share servers, groups, quick actions, saved paths and favorite searches while keeping personal preferences local to each computer.
+The **Settings** button beside the language selector — or **Cyber Mouse → Settings…** on macOS — groups language, theme and connection preferences, including strict post-quantum key exchange. There is no account, sign-in or update page: Cyber Mouse has no cloud account and no in-app updater.
 
 Window size, position and maximized state are restored at the next launch. If a monitor is disconnected, the window returns to an available screen.
 
 An optional **Reopen connections at startup** checkbox restores the server tabs and terminals left open when quitting. It is disabled by default. It stores only server references and whether a terminal was open; terminal commands are never replayed.
 
-Double-clicking a file opens it in the built-in editor. Binary files and files over 10 MB open in the external editor chosen in *Settings → Editor*, which uploads every saved change back to the server. *Settings → General* also sets how many transfers run at the same time (up to 10).
+Double-clicking a file opens it in its usual application; *Edit with…* uploads every saved change back to the server. *Settings → General* also sets how many transfers run at the same time (up to 10).
 
 ### Themes & languages
 
-System, Light, Lavender, Sand, Mint, Dark, Nebula, Midnight, Dracula, Forest and Sunset — the terminal and the editor follow. The interface is available in **14 languages**: English, Français, Deutsch, Italiano, Español, Português, 中文, العربية (right-to-left), हिन्दी, Русский, 日本語, 한국어, Türkçe and Bahasa Indonesia.
+System, Light, Lavender, Sand, Mint, Dark, Nebula, Midnight, Dracula, Forest and Sunset — the terminal follows. The interface is available in **14 languages**: English, Français, Deutsch, Italiano, Español, Português, 中文, العربية (right-to-left), हिन्दी, Русский, 日本語, 한국어, Türkçe and Bahasa Indonesia.
 
 <table>
   <tr>
@@ -324,107 +283,45 @@ System, Light, Lavender, Sand, Mint, Dark, Nebula, Midnight, Dracula, Forest and
   </tr>
 </table>
 
-### Export and import configuration
+### Backup
 
-**Export configuration** opens a category selector: groups (when present), servers, quick actions and saved paths. All categories start checked and collapsed. Expand them to select individual items, or use each category checkbox to select or clear all of its items.
+Import/Export configuration was removed in 2.5.16. The encrypted backup in *Settings → General* (a standard age file) remains the way to move a full configuration, passwords and key passphrases included, to another Mac.
 
-The ZIP contains a `manifest.json` and `groups/`, `servers/`, `actions/` and `paths/` folders, with one JSON file per selected item. Server passwords, host fingerprints and private key files are excluded. Action scripts are exported as written.
+## Removed features
 
-**Import → Configuration ZIP** restores these categories together and also accepts legacy server or action ZIPs. Imports merge without overwriting existing connection credentials. Saved paths are mapped to matching servers even when their internal IDs differ. A server-specific path exported without its server requires that server to already exist at the destination; unmatched paths are skipped and counted in the result.
-
-Saved paths live in the version-independent user data directory. Writes are atomic, with a `paths.json.bak` copy for recovery if the primary file becomes unreadable. An unavailable external configuration directory retains its saved location and shows a message instead of silently switching directories.
-
-## Teams, sharing and secret vaults
-
-Cyber Mouse works without an account. A free, optional account adds teams:
-
-- **Sign in** from *Settings → Sign in* with your e-mail address; a code sent by e-mail verifies it. You can delete your account from the same page.
-- **Personal space and teams**, with roles (owner, administrator, member) and read-only or edit rights per member on the shared configuration.
-- **Invitation links**, valid 7 days, for one or several uses, revocable.
-- **Shared servers, groups, quick actions and saved paths**, in *Local*, *My workspace* or a team you can edit.
-- **Server history:** who changed what and when, and restore a previous version.
-- SSH passwords and keys stay on your computer unless you choose to sync them for a shared server, in which case they are encrypted server-side.
-
-<img src="docs/screenshots/teams.png" alt="Settings: team members with roles and permissions on the shared configuration" width="100%">
-
-### Shared assets and server history
-
-Groups, quick actions and saved paths support **Local**, **My workspace** and writable **team** locations. Groups stay within their workspace; personal paths/actions can be used on your servers, while team paths/actions apply to that team's servers. Shared scripts require full preview and are revalidated before execution. Do not embed credentials in shared scripts.
-
-Member read/write permissions cover shared configuration and server restoration. Catalogs load at startup and after your own changes; other members' changes are available on the next launch.
-
-Open server history from a shared server's context menu or the personal/team panel in Settings → Sign in, including deleted servers. Revisions record the signed-in account, email, time and configuration. Restoring creates another revision and requires write permission. Snapshots include only name, host, port, SSH username and group, never SSH credentials. Local configurations have no cloud history. Attribution identifies the account that made the change.
-
-### Secret vault integrations
-
-<img src="docs/screenshots/vaults.png" alt="Choosing a secret vault: 1Password, Bitwarden, HashiCorp Vault, AWS, Azure, TeamPass and more" width="100%">
-
-**Settings → Secret vaults** adds **1Password**, **Bitwarden/Vaultwarden**, **HashiCorp Vault KV v2**, **AWS Secrets Manager**, **Azure Key Vault**, **TeamPass 3.2**, **Keeper Secrets Manager/PAM**, **ManageEngine Password Manager Pro Enterprise**, **Devolutions Server** and **Windows Remote Desktop Manager** entries to dedicated sections in the server list. Connectors and shortcuts stay local, excluded from exports and Supabase. Passwords and SSH keys are read on connection; locking a vault closes its connections.
-
-See the [setup guide and provider comparison](./docs/secret-vaults.md) for CLI prerequisites, sessions, Vault policies and custom field mapping.
-
-## Bastions (jump hosts)
-Reach servers that are only visible from a bastion, without opening a terminal on the bastion first. In the **Bastion** section of a server's editor, pick the bastion among your servers in **Network access** (it stays *Direct* otherwise).
-
-<img src="docs/screenshots/bastion.png" alt="Server form with Via a bastion selected: this device, bastion, target" width="100%">
-
-- **How it works:** Cyber Mouse connects to the bastion over SSH, opens a channel to the target's SSH port, then starts a **second SSH session from your computer** through that channel. The final session stays end-to-end encrypted: the bastion sees where you connect, not what you do, and never receives the target's private key. Nothing to install on the bastion, whose SSH server must allow TCP forwarding.
-- **Reusable:** a bastion is an ordinary server entry, with its own credentials, used by as many servers as you like. A bastion can itself go through another bastion, up to 4 hops. The bastion and the target must live in the same space (local, personal or the same team).
-- **Test the route before saving:** configuration, SSH connection to the bastion, channel to the target, target authentication and an SFTP check. The test saves nothing and closes its temporary connections.
-- **Fingerprints:** the bastion and target host keys are shown for verification the first time, a changed fingerprint blocks the connection, and trust can be reset from the server's form.
-- **Interactive authentication:** passphrases and keyboard-interactive or MFA prompts appear when connecting.
-- **Same route everywhere:** files, terminal, health dashboard, services, logs and Docker all use it.
-
-<img src="docs/screenshots/bastion-test.png" alt="Route test: bastion connection, channel to the target, target authentication and SFTP verified" width="100%">
+To keep the attack surface small, Cyber Mouse removed: sign-in/sign-up and cloud accounts, teams and invitations, secret vaults, the in-app updater, the Transfers panel and its copy-to-server action (explorer copy/paste between servers remains), quick actions, the built-in code editor, bastion/jump-host routing, Behavior/Options in the server editor, Import/Export configuration, the VS Code SSH config import source, and the S3, Azure, Dropbox, OneDrive and Google Drive backends. Saved servers of removed types are preserved in your data and shown in the list, but they no longer connect and fail with a clear error; nothing silently connects another way. Explorer download/upload and folder synchronization remain.
 
 ## Install
 
 Download the latest macOS universal build from the **[Releases page](https://github.com/ZeroOrbitLabs/cyber-mouse/releases)**. See [CHANGELOG.md](CHANGELOG.md) for every change and bug fix.
 
-Cyber Mouse shows its version beside the logo and highlights new versions with an animated **New** badge: click it to install the update and restart the app. With **Install updates automatically** (Settings › Updates), Cyber Mouse downloads new versions in the background and installs them the next time you quit it. This works with the Windows installer, the macOS app (in a folder you can write to, such as Applications) and the AppImage. The .deb package installs on click, after asking for the administrator password. The other copies (portable Windows build, a macOS app you cannot replace, other Linux packages) download the release package instead: on macOS, Cyber Mouse offers to open the DMG and quit so you can drag the update into Applications.
-
-Update checks and downloads use Electron’s native networking to honor the system proxy, including enterprise PAC/WPAD configurations.
+There is no in-app updater: to update, download the new release and replace the app. Remembered key passphrases survive updates.
 
 ### macOS (Apple Silicon & Intel)
 
-With [Homebrew](https://github.com/pickywawa/homebrew-cyberdog): `brew install --cask pickywawa/cyberdog/cyberdog`
-
-Or by hand:
 
 1. Download the single universal DMG (`*universal*.dmg`); it runs on both Apple Silicon and Intel Macs.
 2. Open the `.dmg` and drag **Cyber Mouse** to **Applications**.
-3. Since 1.10.1 the app is signed with an Apple Developer ID certificate and **notarized**: it opens like any other Mac app. Versions before 1.10.1 are not notarized, so macOS may block them: **right-click → Open → Open**, or run once:
+3. The app is signed with a stable self-signed identity (`Cyber Mouse Signing`), **not** an Apple Developer ID and **not notarized**, so macOS may block the first launch: **System Settings → Privacy & Security → Open Anyway** (older macOS: right-click → Open), or run once:
    ```sh
-   xattr -dr com.apple.quarantine /Applications/Cyber Mouse.app
+   xattr -dr com.apple.quarantine "/Applications/Cyber Mouse.app"
    ```
 
-### Windows (10 / 11, 64-bit)
-
-- **Installer**: `Cyber Mouse-Setup-<version>-x64.exe` — choose the install folder, get Start-menu and desktop shortcuts.
-- **Portable**: `Cyber Mouse-<version>-portable-x64.exe` — no installation, run it from anywhere (USB stick, shared folder…).
-
-> On first launch Windows SmartScreen may warn about an unrecognized publisher (the app is not code-signed yet): click **More info → Run anyway**.
-
-Each release also ships a `SHA256SUMS.txt`, computed by the release workflow, to verify your download:
+Each release also ships a `SHA256SUMS.txt` to verify your download:
 
 ```sh
-shasum -a 256 -c SHA256SUMS.txt --ignore-missing   # macOS
-sha256sum -c SHA256SUMS.txt --ignore-missing       # Linux
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
 
-### Linux (x64)
-
-- **AppImage:** `Cyber Mouse-<version>-linux-x86_64.AppImage`. Make it executable (`chmod +x`) and run it.
-- **Debian / Ubuntu:** `Cyber Mouse-<version>-linux-amd64.deb`, installed with `sudo apt install ./Cyber Mouse-<version>-linux-amd64.deb`.
+Cyber Mouse publishes **macOS universal builds only**: no Windows or Linux builds, and no per-architecture Mac builds.
 
 ## Security & privacy
 
 Cyber Mouse is open source (MIT): every line that touches your servers and passwords is in this repository.
 
 **Passwords and keys**
-- Saved passwords are **encrypted with your OS keychain** (macOS Keychain, Windows DPAPI, Linux secret service). If the keychain is unavailable, Cyber Mouse refuses to save the password rather than storing it in clear.
+- Saved passwords are **encrypted with the macOS Keychain**. If the keychain is unavailable, Cyber Mouse refuses to save the password rather than storing it in clear.
 - A password is decrypted in memory only when you connect, handed to the SSH library ([ssh2](https://github.com/mscdex/ssh2)), and the authentication fields are cleared once the connection is set up.
-- Exports never contain passwords or host fingerprints.
 - `sudo` passwords are sent over the encrypted SSH channel on stdin, never on a command line.
 
 **Connections**
@@ -435,12 +332,9 @@ Cyber Mouse is open source (MIT): every line that touches your servers and passw
 
 | Destination | When |
 |---|---|
-| GitHub (`api.github.com`) | Update checks and downloads |
 | Your servers | When you connect |
-| The services you add (secret vaults…) | When you use them |
-| Supabase (Cyber Mouse account) | Only if you sign in |
 
-**Optional account and team sharing.** With a free account you can share servers, groups, actions and paths with a team. Shared servers carry name, host, port, user and group. The password or key is shared only if *Keep the credential synchronized* stays ticked (it is by default, untick it to keep it on your computer); it is then encrypted with AES-GCM server-side and available to authorized team members. Local servers and secrets read from vaults are never sent.
+**No account.** There is no sign-in, no cloud workspace, no team sharing and no secret-vault connector; servers, passwords and keys stay on your Mac.
 
 **Compared with other clients (default settings)**
 
@@ -453,16 +347,15 @@ Cyber Mouse is open source (MIT): every line that touches your servers and passw
 
 **Check it yourself.** Don't take our word for it: read the code, or watch the app's traffic with [Little Snitch](https://www.obdev.at/products/littlesnitch/) (macOS) or Wireshark.
 
-Configuration lives in `~/Library/Application Support/Cyber Mouse/` on macOS, `%APPDATA%\Cyber Mouse\` on Windows and `~/.config/Cyber Mouse/` on Linux (`servers/` and `actions/` hold one JSON file per item, `settings.json` holds language and theme).
+Configuration lives in `~/Library/Application Support/Cyberdog/` on macOS (the folder keeps the original Cyberdog name so existing setups keep working).
 
 **Found a vulnerability?** Please report it privately, see [SECURITY.md](SECURITY.md).
 
 ## How Cyber Mouse is built
 
-Cyber Mouse is built with Claude (Anthropic's AI), and designed, reviewed and maintained by me, [@pickywawa](https://github.com/pickywawa).
+Cyber Mouse is maintained by ZeroOrbitLabs as a fork of Cyberdog by pickywawa (MIT). Muse and Claude are credited in [Contributors](#contributors).
 
-- Every push runs [CI](.github/workflows/ci.yml): formatting, lint and strict type checks, the unit tests on Linux, macOS and Windows, and end-to-end scenarios that drive the real app against an OpenSSH server.
-- Releases are built by GitHub Actions from a tag, not on a laptop. macOS builds are signed with a Developer ID certificate and notarized by Apple, and every release ships a `SHA256SUMS.txt`.
+- Releases are built by GitHub Actions from a tag, not on a laptop, as a single macOS universal DMG/ZIP signed with the stable self-signed `Cyber Mouse Signing` identity, with a `SHA256SUMS.txt`.
 - Security reports are handled as described in [SECURITY.md](SECURITY.md).
 
 ## Build from source
@@ -470,44 +363,31 @@ Cyber Mouse is built with Claude (Anthropic's AI), and designed, reviewed and ma
 Requirements: [Node.js](https://nodejs.org) 22+.
 
 ```sh
-git clone https://github.com/pickywawa/cyberdog.git
-cd cyberdog
+git clone https://github.com/ZeroOrbitLabs/cyber-mouse.git
+cd cyber-mouse
 npm install
 
 npm run dev        # run the app with hot reload
 npm run check      # Prettier, ESLint, type checks and unit tests
 npm run test:e2e   # end-to-end scenarios (Playwright) against a local OpenSSH server
-npm run dist:mac   # macOS .dmg (arm64 + x64)   — run on a Mac
-npm run dist:win   # Windows installer + portable — run on Windows
-npm run dist:linux # Linux AppImage + .deb       — run on Linux
+npm run dist:mac:universal   # macOS universal DMG/ZIP — run on a Mac
 ```
 
 Installers are written to `dist/`. Icons are generated from `src/assets/icon.svg` with `npm run icons` (macOS).
 
 ### Releases (CI/CD)
 
-[`ci.yml`](.github/workflows/ci.yml) runs on every push and pull request: Prettier, ESLint, type checks and build, the unit tests on Linux, macOS and Windows, and the end-to-end scenarios on macOS.
-
-[`release.yml`](.github/workflows/release.yml) runs on a `v*` tag (or by hand): it checks the release notes, runs the tests, builds the macOS, Windows and Linux installers and publishes the GitHub release with `SHA256SUMS.txt`. macOS builds are signed with a Developer ID certificate and notarized when the Apple secrets are set; forks without them get unsigned builds.
-
-To publish a new version:
-
-```sh
-npm version patch        # or minor / major: bumps package.json and creates the v* tag
-git push --follow-tags   # tests, builds, signs (macOS) and publishes the GitHub release
-```
-
-The signing certificate, the notarization key and the GitHub secrets are described in [docs/release-signing.md](docs/release-signing.md).
+The macOS universal build workflow runs in GitHub Actions; see [docs/release-signing.md](docs/release-signing.md) and [docs/release-verification.md](docs/release-verification.md).
 
 ## Tech
 
-Electron · [electron-vite](https://electron-vite.org) · Vue 3 + Pinia · TypeScript (strict) · [ssh2](https://github.com/mscdex/ssh2) (SFTP, shell, exec) · [xterm.js](https://xtermjs.org) · Monaco · ESLint + Prettier · Vitest + Playwright.
+Electron · [electron-vite](https://electron-vite.org) · Vue 3 + Pinia · TypeScript (strict) · [ssh2](https://github.com/mscdex/ssh2) (SFTP, shell, exec) · [xterm.js](https://xtermjs.org) · ESLint + Prettier · Vitest + Playwright.
 
 ```
 src/main/            main process
   index.ts           lifecycle; app.ts assembles the services and registers each feature
   core/              settings, configuration, connections, SSH, window, typed IPC
-  features/<name>/   one folder per feature (files, transfers, sync, tunnels, kube, databases, workspace…)
+  features/<name>/   one folder per feature (files, transfers, sync, tunnels, kube, databases…)
 src/preload/         the window.api bridge
 src/renderer/src/    the interface (Vue 3)
   features/<name>/   one folder per feature, registered by its index.ts (tabs, views, settings pages)
@@ -519,11 +399,11 @@ test/e2e/            Playwright scenarios driving the built app
 
 ## Website
 
-The bilingual showcase is hosted at [pickywawa.github.io/cyberdog](https://pickywawa.github.io/cyberdog/). Its static files live in [site/](site/), deployed by GitHub Actions when those files change on main. Preview locally with `python3 -m http.server 8765 --directory site`. The comparison pages (Cyberduck, Termius, WinSCP, in English and French) and the sitemap are generated by `python3 tools/build-compare-pages.py` from [tools/compare_data.py](tools/compare_data.py): edit the data there, then run the script.
+The static files in [site/](site/) describe Cyber Mouse as it is since 2.5.17: macOS universal only, SSH/FTP/WebDAV/SMB, no account, teams, secret vaults or cloud storage backends. Preview locally with `python3 -m http.server 8765 --directory site`. The comparison pages are generated by `python3 tools/build-compare-pages.py` from [tools/compare_data.py](tools/compare_data.py): edit the data there, then run the script.
 
 ## Release notes
 
-Every version is on the [GitHub releases](https://github.com/pickywawa/cyberdog/releases) page. 
+Every version is on the [GitHub releases](https://github.com/ZeroOrbitLabs/cyber-mouse/releases) page. Entries below describe the version they shipped in; features removed later are noted in the removal entries above them. 
 
 ### 2.5.17
 

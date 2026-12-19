@@ -2,6 +2,10 @@
 
 All notable changes to Cyber Mouse (this fork) are documented here.
 
+## Unreleased
+
+- **Documentation cleanup**: README, README.fr.md, site/ marketing and comparison pages, and docs/ no longer claim removed features (cloud storage backends, secret vaults, sign-in/teams, updater, Transfers panel, quick actions, built-in editor, bastions, Behavior/Options/Need help, import/export configuration, VS Code SSH config import). No app changes.
+
 ## 2.5.17 — 2026-12-18
 
 - **Terminal log retention cap** (30 days / 200 files / 100 MiB, oldest first, automatic cleanup on session start; open logs and non-log files untouched).

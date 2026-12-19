@@ -95,6 +95,16 @@ and extra colour themes (below).
   in that doc is added via the GitHub web editor. `SECURITY.md` verifying
   section updated to match.
 
+- Removed features (2.5.15–2.5.17): sign-in/sign-up and cloud accounts,
+  teams/invitations, secret vaults, in-app updater and What's new, Transfers
+  panel and copy-to-server, quick actions, built-in Monaco editor,
+  bastion/jump-host routing, Behavior/Options/Need help in the server editor,
+  Import/Export configuration, VS Code SSH config import, and the S3, Azure,
+  Dropbox, OneDrive and Google Drive backends. Saved servers of removed types
+  are preserved and listed but fail to connect/edit with a clear error.
+  Terminal log retention cap: 30 days / 200 files / 100 MiB.
+  Docs, README.fr.md and site/ were cleaned of claims for these features.
+
 ## Syncing a new upstream release
 
 ```bash
