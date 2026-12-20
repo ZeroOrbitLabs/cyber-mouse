@@ -17,7 +17,7 @@ export interface Jump {
   key?: string
 }
 
-/** a bookmark read: type 'ssh' | 'ftp' | 'webdav' (the cloud types were removed in 2.5.17 and are skipped) */
+/** a bookmark read: type 'ssh' only (FTP/WebDAV removed in 2.5.18, cloud types in 2.5.17; all skipped) */
 export interface Entry {
   name: string
   group?: string

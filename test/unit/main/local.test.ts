@@ -5,16 +5,14 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import * as typed1 from '../../../src/main/features/storage/local-storage'
-import * as typed2 from '../../../src/main/features/storage/smb-storage'
 import * as typed3 from '../../../src/main/features/storage/object-storage'
 
 // loose data on purpose: the modules are called untyped
 const { local }: any = typed1
-const { smb, mountUrl }: any = typed2
 const { sftpOver }: any = typed3
 
 it('local storage', async () => {
-  // Local backend (local pane and mounted SMB shares) and the SMB mount commands.
+  // Local backend (the local pane).
 
   const call = (s, m, ...a) => new Promise<any>((ok, ko) => s[m](...a, (e, v) => (e ? ko(e) : ok(v))))
   const text = async stream => {
@@ -68,79 +66,6 @@ it('local storage', async () => {
       fs.rmSync(root, { recursive: true, force: true })
     }
 
-    // SMB: the mount command, credentials escaping and cleanup (the operating system does the protocol work)
-    assert.strictEqual(
-      mountUrl({ host: 'nas', port: 445, share: 'My Share', domain: 'CORP' }, { user: 'jo@x', secret: 'p:w/d@#' }),
-      '//CORP;jo%40x:p%3Aw%2Fd%40%23@nas/My%20Share',
-    )
-    assert.strictEqual(
-      mountUrl({ host: 'nas', port: 4455, share: 's' }, { user: 'u', secret: 'p' }),
-      '//u:p@nas:4455/s',
-    )
-    const calls: any[] = []
-    const exec = (cmd, args) => {
-      calls.push([cmd, ...args])
-      if (args.some(a => a.includes(':bad@')))
-        return Promise.reject(new Error('mount_smbfs: server connection failed: Authentication error'))
-      if (cmd === 'mount_smbfs') fs.writeFileSync(path.join(args.at(-1), 'f.txt'), 'x')
-      if (cmd === 'umount') fs.rmSync(path.join(args[0], 'f.txt'), { force: true })
-      return Promise.resolve('')
-    }
-    const mac = smb({ host: 'nas', port: 445, share: 'data', platform: 'darwin', exec }, { user: 'u', secret: 'p' })
-    await mac.ping()
-    assert.deepStrictEqual(calls[0].slice(0, 3), ['mount_smbfs', '-o', 'nobrowse'])
-    assert.deepStrictEqual(
-      (await mac.list('/')).map(e => e.name),
-      ['f.txt'],
-    )
-    const dir = calls[0].at(-1)
-    await mac.close()
-    assert.deepStrictEqual(calls.at(-1), ['umount', dir])
-    assert(!fs.existsSync(dir), 'mount point removed')
-    await assert.rejects(
-      smb({ host: 'nas', share: 'data', platform: 'darwin', exec }, { user: 'u', secret: 'bad' }).ping(),
-      /Authentication failure/,
-    )
-    const winCalls: any[] = []
-    const win = smb(
-      {
-        host: 'nas',
-        share: 'data',
-        domain: 'CORP',
-        platform: 'win32',
-        exec: (c, a) => {
-          winCalls.push([c, ...a])
-          return Promise.resolve('')
-        },
-      },
-      { user: 'jo', secret: 'pw' },
-    )
-    await win.ping().catch(() => {}) // the UNC path does not exist here; only the command matters
-    assert.deepStrictEqual(winCalls[0], ['net', 'use', '\\\\nas\\data', 'pw', '/user:CORP\\jo', '/persistent:no'])
-    assert.deepStrictEqual(winCalls.at(-1), ['net', 'use', '\\\\nas\\data', '/delete', '/y'])
-    await assert.rejects(smb({ host: 'nas', share: 'data', platform: 'linux' }, {}).ping(), /macOS and Windows/)
-
-    // Optional integration test against a real server: CYBERDOG_SMB_TEST=host:port:share:user:password
-    if (process.env.CYBERDOG_SMB_TEST && process.platform === 'darwin') {
-      const [host, port, share, user, secret] = process.env.CYBERDOG_SMB_TEST.split(':')
-      const be = smb({ host, port: +port, share }, { user, secret })
-      await be.ping()
-      const dir = '/cyberdog-test-' + process.pid
-      try {
-        await be.mkdir(dir)
-        await be.put(dir + '/a.txt', 'smb ok')
-        assert.strictEqual(await text(await be.get(dir + '/a.txt')), 'smb ok')
-        assert.deepStrictEqual(
-          (await be.list(dir)).map(e => e.name),
-          ['a.txt'],
-        )
-        await be.remove(dir + '/a.txt', false)
-        await be.remove(dir, true)
-      } finally {
-        await be.close()
-      }
-      console.log('smb integration ok')
-    }
     console.log('local ok')
   })()
 })

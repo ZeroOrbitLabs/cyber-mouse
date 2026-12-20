@@ -7,16 +7,16 @@ type ServerLike = Pick<PublicServer, 'type'> & Partial<PublicServer>
 
 export const isShell = (server: ServerLike): boolean => !server.type || server.type === 'ssh'
 
-/** SSH, FTP (SITE CHMOD) and this computer (outside Windows) expose Unix permissions. */
+/** SSH and this computer (outside Windows) expose Unix permissions. */
 export const hasPermissions = (server: ServerLike): boolean =>
-  isShell(server) || server.type === 'ftp' || (server.type === 'local' && api.platform !== 'win32')
+  isShell(server) || (server.type === 'local' && api.platform !== 'win32')
 
 /** The files of this computer, shown in the local pane. */
 export const LOCAL_PANE_SERVER = { id: 'local', type: 'local', name: 'Local' } as const
 
 const withBucket = (server: ServerLike): string => `${server.user}${server.bucket ? '/' + server.bucket : ''}`
 
-// the cloud types removed in 2.5.17 keep a label so a saved server of one of those types still reads sensibly
+// the types removed in 2.5.17/2.5.18 keep a label so a saved server of one of those types still reads sensibly
 // in the list; connecting or editing it gives the removed-type error
 const TARGETS: Partial<Record<string, (server: ServerLike) => string>> = {
   local: () => t('ex.local_name'),

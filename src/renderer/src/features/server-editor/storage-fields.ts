@@ -1,18 +1,10 @@
-// The connection fields of the server types other than SSH. A field name is unique across types; `map` is the key
-// sent to servers:save (default: the name); `when` shows a field only while another one has a value.
+// The connection fields of the server types other than SSH. There are none anymore: FTP, WebDAV and SMB were
+// removed in 2.5.18, so SSH / SFTP is the only server type. The helpers stay so the editor form keeps its shape.
 import type { PublicServer } from '@shared/servers/types'
 import { t } from '../../i18n'
 import { whenMatches, type FormField, type SelectOption } from '../../ui/dialogs/form'
 
-export const SERVER_TYPES: Array<readonly [string, string]> = [
-  ['ssh', 'type.ssh'],
-  ['ftp', 'type.ftp'],
-  ['webdav', 'type.webdav'],
-]
-const PROXIED = ['ftp', 'webdav']
-// <mas-omit> SMB (see build/mas/edition.js)
-SERVER_TYPES.splice(2, 0, ['smb', 'type.smb'])
-// </mas-omit>
+export const SERVER_TYPES: Array<readonly [string, string]> = [['ssh', 'type.ssh']]
 
 export const serverTypeOptions = (): SelectOption[] => SERVER_TYPES.map(([value, key]) => [value, t(key)])
 
@@ -25,143 +17,9 @@ export interface StorageField extends FormField {
 type Server = Partial<PublicServer>
 type Values = Record<string, unknown>
 
-const ftpFields = (s: Server, secret: string): StorageField[] => [
-  { name: 'ftphost', map: 'host', label: t('f.host'), value: s.host, placeholder: 'ftp.example.com', types: ['ftp'] },
-  { name: 'ftpport', map: 'port', label: t('f.port'), value: s.port ?? '', placeholder: '21', types: ['ftp'] },
-  {
-    name: 'ftpsecurity',
-    map: 'security',
-    label: t('f.security'),
-    type: 'select',
-    value: s.security || 'explicit',
-    options: [
-      ['explicit', t('ftp.explicit')],
-      ['implicit', t('ftp.implicit')],
-      ['none', t('ftp.none')],
-    ],
-    types: ['ftp'],
-  },
-  {
-    name: 'ftpinsecure',
-    map: 'insecureTls',
-    label: t('f.tls_insecure'),
-    type: 'checkbox',
-    value: !!s.insecureTls,
-    types: ['ftp'],
-  },
-  { name: 'ftpuser', map: 'user', label: t('f.user'), value: s.user, placeholder: 'anonymous', types: ['ftp'] },
-  { name: 'ftppass', map: 'pass', label: t('f.pass'), type: 'password', placeholder: secret, types: ['ftp'] },
-]
-
-// <mas-omit>
-const smbFields = (s: Server, secret: string): StorageField[] => [
-  { name: 'smbhost', map: 'host', label: t('f.host'), value: s.host, placeholder: 'nas.local', types: ['smb'] },
-  { name: 'smbport', map: 'port', label: t('f.port'), value: s.port ?? '', placeholder: '445', types: ['smb'] },
-  { name: 'smbshare', map: 'bucket', label: t('f.share'), value: s.bucket, placeholder: 'documents', types: ['smb'] },
-  {
-    name: 'smbdomain',
-    map: 'domain',
-    label: t('f.domain'),
-    value: s.domain,
-    placeholder: t('f.optional'),
-    types: ['smb'],
-  },
-  { name: 'smbuser', map: 'user', label: t('f.user'), value: s.user, types: ['smb'] },
-  { name: 'smbpass', map: 'pass', label: t('f.pass'), type: 'password', placeholder: secret, types: ['smb'] },
-]
-// </mas-omit>
-
-const webdavFields = (s: Server, secret: string): StorageField[] => [
-  {
-    name: 'davurl',
-    map: 'url',
-    label: t('f.url_dav'),
-    value: s.url,
-    placeholder: 'https://cloud.example.com/remote.php/dav/files/me',
-    types: ['webdav'],
-  },
-  {
-    name: 'davauth',
-    map: 'authMethod',
-    label: t('f.dav_auth'),
-    type: 'select',
-    value: s.authMethod || 'auto',
-    options: [
-      ['auto', t('webdav.auth_auto')],
-      ['basic', 'Basic'],
-      ['digest', 'Digest'],
-      ['bearer', t('webdav.auth_bearer')],
-    ],
-    types: ['webdav'],
-  },
-  {
-    name: 'davuser',
-    map: 'user',
-    label: t('f.user'),
-    value: s.user,
-    types: ['webdav'],
-    when: ['davauth', ['auto', 'basic', 'digest']],
-  },
-  {
-    name: 'davpass',
-    map: 'pass',
-    label: t('f.pass_or_token'),
-    type: 'password',
-    placeholder: secret,
-    types: ['webdav'],
-  },
-  {
-    name: 'davinsecure',
-    map: 'insecureTls',
-    label: t('f.tls_insecure'),
-    type: 'checkbox',
-    value: !!s.insecureTls,
-    types: ['webdav'],
-  },
-]
-
-/** network: reached through an HTTP (CONNECT) or SOCKS5 proxy */
-const proxyFields = (s: Server, keep: string): StorageField[] => {
-  const viaProxy = ['proxyType', ['http', 'socks5']] as const
-  const proxied = { types: PROXIED, when: viaProxy, tab: 'options' }
-  return [
-    {
-      name: 'proxyType',
-      label: t('f.proxy'),
-      type: 'select',
-      value: s.proxyType || 'none',
-      options: [
-        ['none', t('proxy.none')],
-        ['http', 'HTTP (CONNECT)'],
-        ['socks5', 'SOCKS5'],
-      ],
-      types: PROXIED,
-      tab: 'options',
-    },
-    { name: 'proxyHost', label: t('f.proxy_host'), value: s.proxyHost, placeholder: 'proxy.example.com', ...proxied },
-    { name: 'proxyPort', label: t('f.proxy_port'), value: s.proxyPort ?? '', placeholder: '8080', ...proxied },
-    { name: 'proxyUser', label: t('f.proxy_user'), value: s.proxyUser, placeholder: t('f.optional'), ...proxied },
-    {
-      name: 'proxyPass',
-      label: t('f.proxy_pass'),
-      type: 'password',
-      placeholder: s.hasProxyPass ? keep : t('f.optional'),
-      ...proxied,
-    },
-  ]
-}
-
 /** s: the server edited (or the model of a duplicate); keep: the placeholder of a secret already saved. */
-export function storageFields(s: Server, keep: string): StorageField[] {
-  const secret = s.hasPass ? keep : ''
-  return [
-    ...ftpFields(s, secret),
-    // <mas-omit>
-    ...smbFields(s, secret),
-    // </mas-omit>
-    ...webdavFields(s, secret),
-    ...proxyFields(s, keep),
-  ]
+export function storageFields(_s: Server, _keep: string): StorageField[] {
+  return []
 }
 
 /** Is this field shown, given the values of the form (its type and the controlling field)? */

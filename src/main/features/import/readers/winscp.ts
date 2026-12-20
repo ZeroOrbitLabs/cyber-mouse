@@ -1,31 +1,14 @@
-// WinSCP: WinSCP.ini or the registry (same keys). FSProtocol: 0 SCP, 1 SFTP (SCP fallback), 2 SFTP, 5 FTP, 6 WebDAV
-// (7 S3 is skipped: that type was removed in 2.5.17). Ftps: 0 none, 1 implicit, 2/3 explicit.
+// WinSCP: WinSCP.ini or the registry (same keys). FSProtocol: 0 SCP, 1 SFTP (SCP fallback), 2 SFTP; 5 FTP and
+// 6 WebDAV are skipped (removed in 2.5.18), as is 7 S3 (removed in 2.5.17).
 import { winscpIsMaster, winscpPassword } from '../client-secrets'
-import { checkSize, decodeText, httpsUrl, ini, joinGroup, type Draft, type Entry } from './common'
-
-const FTPS: Record<string, string> = { 1: 'implicit', 2: 'explicit', 3: 'explicit' }
+import { checkSize, decodeText, ini, joinGroup, type Draft, type Entry } from './common'
 
 /** the type and connection fields of a session; null for a protocol Cyber Mouse does not open */
-function typeOf(values: Record<string, string>, host: string, port: number | undefined): Draft | null {
+function typeOf(values: Record<string, string>, _host: string, port: number | undefined): Draft | null {
   const protocol = values.fsprotocol || '2'
   if (['0', '1', '2'].includes(protocol))
     return { type: 'ssh', port: port || 22, key: decodeText(values.publickeyfile || '') || undefined }
-  if (protocol === '5') {
-    const security = FTPS[values.ftps || '0'] || 'none'
-    return { type: 'ftp', security, port: port || (security === 'implicit' ? 990 : 21) }
-  }
-  return httpTypeOf(protocol, values, host, port)
-}
-
-/** WebDAV (secure with FTPS set or on port 443) */
-function httpTypeOf(
-  protocol: string,
-  values: Record<string, string>,
-  host: string,
-  port: number | undefined,
-): Draft | null {
-  if (protocol !== '6') return null
-  return { type: 'webdav', url: httpsUrl(host, port, (values.ftps || '0') !== '0' || port === 443) }
+  return null
 }
 
 /** the password: plain, or obfuscated with the user and host (unless a master password protects them all) */

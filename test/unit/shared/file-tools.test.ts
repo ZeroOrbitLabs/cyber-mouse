@@ -42,20 +42,8 @@ it('filters names, builds file URLs and selects by typing', async () => {
     fileUrl({ host: 'example.test', user: 'a@b', port: 2222 }, '/x'),
     'sftp://a%40b@example.test:2222/x',
   )
-  assert.strictEqual(fileUrl({ type: 'ftp', security: 'none', user: 'u', host: 'h', port: 21 }, '/a'), 'ftp://u@h/a')
-  assert.strictEqual(
-    fileUrl({ type: 'ftp', security: 'implicit', user: 'u', host: 'h', port: 990 }, '/a'),
-    'ftps://u@h/a',
-  )
-  assert.strictEqual(fileUrl({ type: 'ftp', user: 'u', host: 'h', port: 2121 }, '/a'), 'ftpes://u@h:2121/a')
-  assert.strictEqual(
-    fileUrl({ type: 'webdav', url: 'https://dav.test/remote.php/' }, '/Docs/a b'),
-    'https://dav.test/remote.php/Docs/a%20b',
-  )
-  assert.strictEqual(fileUrl({ type: 'smb', host: 'nas', bucket: 'share' }, '/a'), 'smb://nas/share/a')
-  assert.strictEqual(fileUrl({ type: 'local' }, '/C:/Users/me/a.txt'), 'file:///C:/Users/me/a.txt')
-  // the cloud types removed in 2.5.17 have no file URL
-  for (const type of ['s3', 'azure', 'azurefiles', 'dropbox', 'onedrive', 'gdrive'])
+  // the removed types (FTP/WebDAV/SMB in 2.5.18, cloud in 2.5.17) have no file URL
+  for (const type of ['ftp', 'webdav', 'smb', 's3', 'azure', 'azurefiles', 'dropbox', 'onedrive', 'gdrive'])
     assert.strictEqual(fileUrl({ type }, '/a'), null, type)
 
   const list = ['bin', 'config', 'conf.d', 'Cache', 'docs', 'data']

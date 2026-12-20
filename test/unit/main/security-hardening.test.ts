@@ -106,7 +106,6 @@ describe('stale SSH agent socket', () => {
 
 import { audit, initAuditLog } from '../../../src/main/core/audit-log'
 
-
 describe('audit log', () => {
   it('appends JSON lines with mode 600', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cm-audit-'))

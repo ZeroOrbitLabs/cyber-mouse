@@ -7,7 +7,7 @@ import type { StoredServer } from '@shared/servers/types'
 import type { CommandClient } from './shell'
 import type { WindowHost } from './window-host'
 
-/** SFTP-like file access: ssh2's SFTPWrapper, or object-storage.js over FTP, WebDAV, SMB, the local disk… */
+/** SFTP-like file access: ssh2's SFTPWrapper, or the local disk. */
 export interface FileAccess {
   end?(): void
   symlink?: unknown
@@ -156,7 +156,7 @@ export class ConnectionRegistry {
     this.window.send('conn:closed', id)
   }
 
-  /** Closes everything at quit (unmounts SMB shares). */
+  /** Closes everything at quit. */
   closeAll(): void {
     for (const connection of this.items.values()) {
       try {

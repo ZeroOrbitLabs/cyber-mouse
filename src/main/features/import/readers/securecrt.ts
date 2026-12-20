@@ -29,9 +29,7 @@ function typeOf(values: Values): Draft | null {
   const protocol = String(values['protocol name'] || 'SSH2').toUpperCase()
   if (/^SSH[12]$|^SFTP$/.test(protocol))
     return { type: 'ssh', port: Number(values['[ssh2] port'] || values.port || 22) }
-  if (!/^FTP/.test(protocol)) return null
-  const security = /SSL|TLS/.test(protocol) ? 'explicit' : 'none'
-  return { type: 'ftp', security, port: Number(values.port || values['[ftp] port'] || 21) }
+  return null // FTP sessions are skipped: removed in 2.5.18
 }
 
 function passwordOf(values: Values, master: string): Pick<Entry, 'pass' | 'pw'> {

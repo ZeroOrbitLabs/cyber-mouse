@@ -1,5 +1,5 @@
 // The local file system (or a mounted folder) behind the same backend interface as the remote protocols: the local
-// pane, and SMB shares, which the operating system mounts. Paths are POSIX-style ('/a/b'); on Windows '/' lists the
+// pane. Paths are POSIX-style ('/a/b'); on Windows '/' lists the
 // drives and '/C:/Users' maps to 'C:\Users'.
 import fs from 'node:fs'
 import path from 'node:path'

@@ -52,7 +52,7 @@ const attrs = (e: Stat): Attributes => ({
 const longname = (e: Entry) =>
   e.user ? `${e.dir ? 'd' : '-'}--------- 1 ${e.user} ${e.group || e.user} ${e.size || 0} Jan 1 00:00 ${e.name}` : ''
 
-/** uploads as the data arrives (FTP) */
+/** uploads as the data arrives */
 function streamingWriter(
   be: Backend & Required<Pick<Backend, 'putStream'>>,
   p: string,

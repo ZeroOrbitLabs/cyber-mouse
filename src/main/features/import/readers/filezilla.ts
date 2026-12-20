@@ -1,16 +1,8 @@
-// FileZilla's sitemanager.xml. Protocol ids (FileZilla ServerProtocol): 0 FTP (TLS when available), 1 SFTP, 3 FTPS
-// implicit, 4 FTPES, 6 plain FTP; FileZilla Pro: 9 WebDAV, 19 WebDAV over http. The cloud protocols (7 S3, 10 Azure
-// Files, 11 Azure Blob, 14 Google Drive, 15 Dropbox, 16 OneDrive) are skipped: those types were removed in 2.5.17.
+// FileZilla's sitemanager.xml. Only SFTP (protocol 1) is imported: FTP, FTPS and WebDAV were removed in 2.5.18
+// and the cloud protocols in 2.5.17; those entries are skipped.
 import { ELEMENT, parseXml, TEXT, type XmlElement as Element, type XmlNode as Node } from './xml'
 import { filezillaPassword } from '../client-secrets'
-import { checkSize, httpsUrl, joinGroup, passwordState, type Draft, type Entry } from './common'
-
-const FTP: Record<number, string> = { 0: 'explicit', 4: 'explicit', 3: 'implicit', 6: 'none' }
-/** the types reached over HTTP: WebDAV */
-const HTTP: Record<number, (host: string, port: number | undefined) => Draft> = {
-  9: (host, port) => ({ type: 'webdav', url: httpsUrl(host, port) }),
-  19: (host, port) => ({ type: 'webdav', url: httpsUrl(host, port, false) }),
-}
+import { checkSize, joinGroup, passwordState, type Draft, type Entry } from './common'
 
 function parse(xml: string): Element[] {
   checkSize(xml)
@@ -36,11 +28,9 @@ function foldersOf(server: Element): string[] {
 }
 
 /** the type and connection fields of a protocol id; null for one Cyber Mouse does not open */
-function typeOf(protocol: number, host: string, port: number | undefined, key: string): Draft | null {
-  const ftp = FTP[protocol]
+function typeOf(protocol: number, _host: string, port: number | undefined, key: string): Draft | null {
   if (protocol === 1) return { type: 'ssh', port: port || 22, key: key || undefined }
-  if (ftp) return { type: 'ftp', security: ftp, port: port || (ftp === 'implicit' ? 990 : 21) }
-  return HTTP[protocol]?.(host, port) ?? null
+  return null
 }
 
 function passwordOf(server: Element): Pick<Entry, 'pass' | 'pw'> {

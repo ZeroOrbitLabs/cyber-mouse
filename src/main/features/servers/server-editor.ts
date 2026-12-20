@@ -57,8 +57,7 @@ export class ServerEditor {
     const { host, user } = storage
       ? { host: storage.host, user: draft.user?.trim() }
       : fixSwappedAddress(draft.host ?? '', draft.user)
-    if (!host || (!user && storage?.type !== 'smb'))
-      throw new Error(this.ctx.t(storage ? 'err.url_user_required' : 'err.host_user_required'))
+    if (!host || !user) throw new Error(this.ctx.t(storage ? 'err.url_user_required' : 'err.host_user_required'))
     if (!storage) checkPort(draft)
     return { host, user }
   }

@@ -1,5 +1,14 @@
 [
   {
+    "version": "2.5.18",
+    "date": "2026-12-20",
+    "notes": [
+      "**Removed FTP/FTPS, WebDAV and SMB.** SSH / SFTP is the only server type. Saved servers of the removed types are kept and shown, but no longer connect, with a clear error; nothing is silently deleted.",
+      "**Fixed the macOS Keychain prompt on every launch:** secrets now use a local encrypted key file on macOS and migrate automatically after one last prompt. Remembered passphrases still persist until Forget.",
+      "Existing servers, keys and remembered passphrases are untouched."
+    ]
+  },
+  {
     "version": "2.5.17",
     "date": "2026-12-18",
     "notes": [
@@ -198,7 +207,7 @@
     "date": "2026-11-27",
     "notes": [
       "**Import from other clients**: Cyber Mouse finds Cyberduck, FileZilla, WinSCP, Transmit, WebSSH, MobaXterm, SecureCRT, PuTTY, Tabby, rclone and your SSH config (VS Code Remote-SSH) on its own. The home page shows a card per client with the servers still to import; a summary lets you untick servers, and update the ones already imported instead of duplicating them.",
-      "**Passwords** are imported when the client keeps them readable (FileZilla, WinSCP, WebSSH, rclone, SecureCRT and MobaXterm with their master password), encrypted with the system keychain; the summary explains why the others are not.",
+      "**Passwords** are imported when the client keeps them readable (FileZilla, WinSCP, WebSSH, rclone, SecureCRT and MobaXterm with their master password), encrypted on your Mac; the summary explains why the others are not.",
       "S3, WebDAV, Azure and cloud drives are imported too, not only SFTP and FTP."
     ]
   },

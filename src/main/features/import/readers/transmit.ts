@@ -1,6 +1,6 @@
 // Transmit 5: one metadata plist per favorite (com_panic_transmit_* keys), or the NSKeyedArchiver plist of
 // Connections.transmitstore. Passwords stay in the keychain.
-import { checkSize, httpsUrl, joinGroup, type Draft, type Entry } from './common'
+import { checkSize, joinGroup, type Draft, type Entry } from './common'
 import { elementsOf, parseXml, type XmlElement as Element } from './xml'
 
 type Dict = Record<string, unknown>
@@ -13,15 +13,9 @@ const field = (dict: Dict, pattern: RegExp): unknown => {
 }
 
 /** the type and connection fields of a favorite's protocol; null for one Cyber Mouse does not open */
-function typeOf(protocol: string, host: string, port: number | undefined): Draft | null {
+function typeOf(protocol: string, _host: string, port: number | undefined): Draft | null {
+  // FTP and WebDAV favorites are skipped: removed in 2.5.18
   if (/sftp|ssh/.test(protocol)) return { type: 'ssh', port: port || 22 }
-  if (/ftp/.test(protocol)) {
-    let security = /ftps|ssl|tls/.test(protocol) ? 'explicit' : 'none'
-    if (/implicit/.test(protocol)) security = 'implicit'
-    return { type: 'ftp', security, port: port || (security === 'implicit' ? 990 : 21) }
-  }
-  if (/dav/.test(protocol))
-    return { type: 'webdav', url: httpsUrl(host, port, /https|ssl|tls/.test(protocol) || port === 443) }
   return null
 }
 

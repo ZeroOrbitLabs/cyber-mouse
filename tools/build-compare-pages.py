@@ -39,9 +39,9 @@ HUBTXT = {
         'blurb': {'cyberduck': 'The popular file browser for SFTP, FTP and cloud storage.', 'termius': 'The cross-device SSH client with sync and team plans.', 'winscp': 'The reference SFTP client on Windows, strong at scripting.'},
         'why_h': 'What Cyber Mouse is built for',
         'why': ['One window for files, terminal and server health, over a single SSH connection with no agent on the server.',
-                'More than SFTP: FTP/FTPS, WebDAV and SMB. Cloud storage backends were removed to reduce attack surface.',
+                'SSH/SFTP only: FTP, WebDAV, SMB and cloud storage backends were removed to reduce attack surface.',
                 'Local only: no account, teams, secret vaults or bastions. Post-quantum SSH key exchange, with an optional strict mode.',
-                'Free and open source (MIT). Passwords stay in your system keychain. No telemetry.']},
+                'Free and open source (MIT). Secrets stay encrypted on your Mac. No telemetry.']},
  'fr': {'title': 'Cyber Mouse comparé à Cyberduck, Termius et WinSCP | Cyber Mouse',
         'desc': 'Comment Cyber Mouse, client SSH et SFTP gratuit et open source avec terminal et tableau de santé des serveurs, se compare à Cyberduck, Termius et WinSCP.',
         'h1': 'Cyber Mouse comparé aux autres clients SSH et SFTP',
@@ -50,9 +50,9 @@ HUBTXT = {
         'blurb': {'cyberduck': 'Le navigateur de fichiers populaire pour SFTP, FTP et le stockage cloud.', 'termius': 'Le client SSH multi-appareils avec synchronisation et offres d’équipe.', 'winscp': 'Le client SFTP de référence sous Windows, fort en scripts.'},
         'why_h': 'Ce pour quoi Cyber Mouse est conçu',
         'why': ['Une fenêtre pour les fichiers, le terminal et la santé des serveurs, sur une seule connexion SSH, sans agent sur le serveur.',
-                'Plus que SFTP : FTP/FTPS, WebDAV et SMB. Les stockages cloud ont été supprimés pour réduire la surface d’attaque.',
+                'SSH/SFTP uniquement : FTP, WebDAV, SMB et les stockages cloud ont été supprimés pour réduire la surface d’attaque.',
                 'Local uniquement : aucun compte, aucune équipe, aucun coffre de secrets, aucun bastion. Échange de clés SSH post-quantique, avec mode strict facultatif.',
-                'Gratuit et open source (MIT). Les mots de passe restent dans le trousseau du système. Aucune télémétrie.']},
+                'Gratuit et open source (MIT). Les secrets restent chiffrés sur votre Mac. Aucune télémétrie.']},
 }
 
 def url(lang, name):

@@ -27,8 +27,8 @@
 - **Server health at a glance.** Online/offline, CPU, RAM, load, disks with alerts, uptime and SSH latency.
 - **Folder synchronization.** Keep a local folder in sync with the server: compare with a preview of added, modified and deleted files, or let every save go up on its own.
 - **Services, logs, Docker, Kubernetes and databases.** Start/stop/restart `systemctl` services, read and run cron jobs and systemd timers, follow `journalctl` / Nginx / app logs live, manage Docker containers, browse Kubernetes with the server's `kubectl`, and open the server's databases (PostgreSQL, MySQL / MariaDB, Redis).
-- **Many protocols.** SFTP, FTP/FTPS, WebDAV and SMB, all in the same explorer. Cloud storage backends (S3, Azure, Dropbox, OneDrive, Google Drive) were removed in 2.5.17.
-- **Post-quantum SSH.** Key exchange prefers `mlkem768x25519-sha256`; an optional strict mode (Settings, off by default) offers only that algorithm and fails clearly on servers without it. Remembered key passphrases are stored permanently in the macOS Keychain and survive quitting, log out, restart and updates; only the explicit Forget action deletes them.
+- **SSH and SFTP only.** Terminal and file explorer for SSH servers. FTP/FTPS, WebDAV and SMB were removed in 2.5.18; cloud storage backends (S3, Azure, Dropbox, OneDrive, Google Drive) were removed in 2.5.17.
+- **Post-quantum SSH.** Key exchange prefers `mlkem768x25519-sha256`; an optional strict mode (Settings, off by default) offers only that algorithm and fails clearly on servers without it. Remembered key passphrases are stored permanently (encrypted on your Mac) and survive quitting, log out, restart and updates; only the explicit Forget action deletes them.
 - **Local only.** No account, no sign-in, no teams, no secret vaults, no telemetry and no in-app updater: update by downloading a new release.
 - **Bring your servers.** Import from Cyberduck, FileZilla, WinSCP, Transmit, WebSSH, MobaXterm, SecureCRT, PuTTY, Tabby and rclone, passwords included when the client allows it.
 - **11 themes and 14 languages**, and tabs for as many servers as you like.
@@ -40,11 +40,8 @@ Every protocol opens in the same explorer, with the same tabs, split view, searc
 | Protocol | What you get |
 |---|---|
 | **SFTP / SSH** | Explorer, terminal, health dashboard, services, logs, Docker, processes, SSL certificates and SSH keys. Password, key or SSH agent. Connections are direct: bastion/jump-host routing was removed, and a saved server that still carries it fails with a clear error instead of connecting directly. |
-| **FTP / FTPS** | Explicit or implicit TLS, option to accept self-signed certificates, streamed uploads, Unix permissions (`SITE CHMOD`), up to three parallel control connections. |
-| **WebDAV** | Basic, Digest and Bearer-token authentication, automatic scheme detection, option to accept untrusted certificates. |
-| **SMB / Windows shares** | Through macOS's own SMB client (`mount_smbfs`). |
 
-FTP and WebDAV can go through an **HTTP (CONNECT) or SOCKS5 proxy**, with optional credentials. Interrupted transfers can be **resumed**, files can be copied **from one server to another**, and an optional **local pane** opens this computer's files beside the server.
+Interrupted transfers can be **resumed**, files can be copied **from one server to another**, and an optional **local pane** opens this computer's files beside the server.
 
 
 ## Coming from Cyberduck, WinSCP, FileZilla or Termius?
@@ -65,7 +62,7 @@ Cyber Mouse looks for the clients installed on this computer: **Cyberduck**, **F
 
 <img src="docs/screenshots/home.png" alt="Home page: import cards for Cyberduck, FileZilla and rclone, with the number of servers waiting" width="100%">
 
-Before anything is written, a **summary** lists the new servers (ticked) and the ones already imported (unticked: tick them to update them instead of creating a copy). Groups and folders follow, and SFTP, FTP/FTPS and WebDAV are recognized (cloud storage entries such as S3, Azure or Google Drive are skipped, as those backends were removed in 2.5.17).
+Before anything is written, a **summary** lists the new servers (ticked) and the ones already imported (unticked: tick them to update them instead of creating a copy). Groups and folders follow, and SFTP entries are recognized (FTP, WebDAV and cloud storage entries are skipped, as those backends were removed).
 
 <img src="docs/screenshots/import.png" alt="FileZilla import summary: five servers ticked, with their group and recovered passwords" width="100%">
 
@@ -83,7 +80,7 @@ Before anything is written, a **summary** lists the new servers (ticked) and the
 | Tabby | Yes | No: they are in its own vault |
 | Termius, Commander One | No | Termius encrypts its hosts with no export; Commander One's storage is unknown |
 
-Imported passwords are encrypted with the system keychain, like the ones you type. The summary says why a server comes without its password.
+Imported passwords are encrypted on your Mac, like the ones you type. The summary says why a server comes without its password.
 
 ## File explorer
 
@@ -134,7 +131,7 @@ Deleting on the server is off by default. A file only on the server that was nev
 
 The **Sync** button of the right bar lists the synchronized folders of the server with their state (watching, sending, last sync, deletions waiting) and Compare, Watch / Pause, Edit and Delete. A badge in the path bar shows that the folder you browse is synchronized. With the **local pane** open next to the server, a button compares the two folders shown.
 
-Synchronization goes from your computer to the server; it works with every protocol (SFTP, FTP, WebDAV, SMB).
+Synchronization goes from your computer to the server over SFTP.
 
 ### Permissions and ownership
 
@@ -166,7 +163,7 @@ Click a server (or press Enter on a focused server) to open it. An animated Cybe
 
 Add servers with a name, host, login and password (or rely on your SSH agent / key). Drag them to reorder, sort A→Z, and **import your servers from the clients you already use** in one click. The welcome page walks you through the options.
 
-The server editor has a single **Connection** page (type, host, login, password or key). The former Behavior, Bastion and Options pages were removed; stored values from them are preserved in existing data but are no longer editable. A summary on the right sums up the server, and **Test the connection** checks it before you save, with each step shown. Server types are SSH, FTP/FTPS, WebDAV and SMB; a saved server of a removed cloud type stays in the list but connecting or editing it fails with a clear "removed in Cyber Mouse 2.5.17" error.
+The server editor has a single **Connection** page (type, host, login, password or key). The former Behavior, Bastion and Options pages were removed; stored values from them are preserved in existing data but are no longer editable. A summary on the right sums up the server, and **Test the connection** checks it before you save, with each step shown. SSH / SFTP is the only server type; a saved server of a removed type (FTP, WebDAV, SMB or a cloud type) stays in the list but connecting or editing it fails with a clear removed-type error. It is never silently deleted.
 
 
 Keep a long list tidy: **groups** (collapsible, remembered between launches), **favorites** (★ on a server or a whole group: they float to the top under a *Favorites* separator), a **live search** box (🔍) that filters servers and groups as you type, and **Duplicate** in the right-click menu to create a new server pre-filled from an existing one. Drag a server onto a group to move it.
@@ -253,7 +250,7 @@ Expiry alerts can be set to **7, 14, 30, 60 or 90 days**, with separate states f
 
 **SSH key manager** generates local **Ed25519** or **RSA 4096** keys, with an optional passphrase, in `~/.ssh/cyberdog`. Import an existing `.pub` file, display or copy the public key and SHA-256 fingerprint, or reveal the local file. Private keys are never sent to the server.
 
-**Install on this server** appends the public key to the connected account’s `~/.ssh/authorized_keys`, preserving existing keys and avoiding duplicates. **Use for this server** selects the local private key for future connections without interrupting the current connection. A remembered passphrase is stored permanently in the macOS Keychain and is never asked for again; only the explicit Forget action deletes it.
+**Install on this server** appends the public key to the connected account’s `~/.ssh/authorized_keys`, preserving existing keys and avoiding duplicates. **Use for this server** selects the local private key for future connections without interrupting the current connection. A remembered passphrase is stored permanently, encrypted on your Mac, and is never asked for again; only the explicit Forget action deletes it.
 
 The SSH key manager also lists public keys authorized on the current server from `~/.ssh/authorized_keys`, with their SHA-256 fingerprints. These are shown separately from locally managed keys. Reading requires permission on the remote file; private keys are never read from the server.
 
@@ -320,7 +317,7 @@ Cyber Mouse publishes **macOS universal builds only**: no Windows or Linux build
 Cyber Mouse is open source (MIT): every line that touches your servers and passwords is in this repository.
 
 **Passwords and keys**
-- Saved passwords are **encrypted with the macOS Keychain**. If the keychain is unavailable, Cyber Mouse refuses to save the password rather than storing it in clear.
+- Saved passwords are **encrypted on your Mac** (AES-256-GCM, key in a mode-600 file in the app data folder; since 2.5.18, because macOS does not persist Keychain "Always Allow" for a self-signed app without a Team ID and prompted on every launch). Existing Keychain-encrypted secrets migrate automatically after one last prompt.
 - A password is decrypted in memory only when you connect, handed to the SSH library ([ssh2](https://github.com/mscdex/ssh2)), and the authentication fields are cleared once the connection is set up.
 - `sudo` passwords are sent over the encrypted SSH channel on stdin, never on a command line.
 
@@ -340,7 +337,7 @@ Cyber Mouse is open source (MIT): every line that touches your servers and passw
 
 | | Saved passwords |
 |---|---|
-| **Cyber Mouse** | Encrypted with the OS keychain, always |
+| **Cyber Mouse** | Encrypted on your Mac, always |
 | FileZilla | Plain text (base64) in `sitemanager.xml` unless you set a master password |
 | WinSCP | Obfuscated unless you set a master password |
 | MobaXterm | Obfuscated unless you set a master password |
@@ -399,11 +396,17 @@ test/e2e/            Playwright scenarios driving the built app
 
 ## Website
 
-The static files in [site/](site/) describe Cyber Mouse as it is since 2.5.17: macOS universal only, SSH/FTP/WebDAV/SMB, no account, teams, secret vaults or cloud storage backends. Preview locally with `python3 -m http.server 8765 --directory site`. The comparison pages are generated by `python3 tools/build-compare-pages.py` from [tools/compare_data.py](tools/compare_data.py): edit the data there, then run the script.
+The static files in [site/](site/) describe Cyber Mouse as it is since 2.5.18: macOS universal only, SSH/SFTP only, no account, teams, secret vaults or cloud storage backends. Preview locally with `python3 -m http.server 8765 --directory site`. The comparison pages are generated by `python3 tools/build-compare-pages.py` from [tools/compare_data.py](tools/compare_data.py): edit the data there, then run the script.
 
 ## Release notes
 
 Every version is on the [GitHub releases](https://github.com/ZeroOrbitLabs/cyber-mouse/releases) page. Entries below describe the version they shipped in; features removed later are noted in the removal entries above them. 
+
+### 2.5.18
+
+- **Removed FTP/FTPS, WebDAV and SMB.** SSH / SFTP is the only server type. Saved servers of the removed types are kept and shown, but no longer connect, with a clear error; nothing is silently deleted.
+- **Fixed the macOS Keychain prompt on every launch:** secrets now use a local encrypted key file on macOS and migrate automatically after one last prompt. Remembered passphrases still persist until Forget.
+- Existing servers, keys and remembered passphrases are untouched.
 
 ### 2.5.17
 
@@ -542,7 +545,7 @@ Every version is on the [GitHub releases](https://github.com/ZeroOrbitLabs/cyber
 ### 1.17.0
 
 - **Import from other clients**: Cyber Mouse finds Cyberduck, FileZilla, WinSCP, Transmit, WebSSH, MobaXterm, SecureCRT, PuTTY, Tabby, rclone and your SSH config (VS Code Remote-SSH) on its own. The home page shows a card per client with the servers still to import; a summary lets you untick servers, and update the ones already imported instead of duplicating them.
-- **Passwords** are imported when the client keeps them readable (FileZilla, WinSCP, WebSSH, rclone, SecureCRT and MobaXterm with their master password), encrypted with the system keychain; the summary explains why the others are not.
+- **Passwords** are imported when the client keeps them readable (FileZilla, WinSCP, WebSSH, rclone, SecureCRT and MobaXterm with their master password), encrypted on your Mac; the summary explains why the others are not.
 - S3, WebDAV, Azure and cloud drives are imported too, not only SFTP and FTP.
 
 ### 1.16.0

@@ -1,4 +1,4 @@
-// The server editor beyond SSH: the fields of each storage type, which are shown, what is saved under which name,
+// The server editor: SSH is the only type (FTP/WebDAV/SMB removed in 2.5.18),
 // and the summary beside the form.
 import { describe, expect, it } from 'vitest'
 import { computed, ref } from 'vue'
@@ -16,41 +16,10 @@ const shown = (type: string, extra: Record<string, unknown> = {}) =>
   fields.filter(field => storageFieldShown(field, { type, ...extra })).map(field => field.map ?? field.name)
 
 describe('storage fields', () => {
-  it('gives every non-SSH type its own fields, and SSH none', () => {
-    for (const [type] of SERVER_TYPES) {
-      if (type === 'ssh') expect(shown(type)).toEqual([])
-      else expect(shown(type).length, type).toBeGreaterThan(0)
-    }
-    expect(shown('ftp')).toEqual(expect.arrayContaining(['host', 'port', 'security', 'user', 'pass']))
-  })
-
-  it('field names are unique, so two types never share a value', () => {
-    const names = fields.map(field => field.name)
-    expect(new Set(names).size).toBe(names.length)
-  })
-
-  it('shows the placeholder of a saved secret instead of the secret', () => {
-    const saved = storageFields({ type: 'ftp', host: 'ftp.example.com', hasPass: true }, '(saved)')
-    const pass = saved.find(field => field.name === 'ftppass')
-    expect(pass).toMatchObject({ type: 'password', placeholder: '(saved)' })
-    expect(pass).not.toHaveProperty('value')
-    expect(saved.find(field => field.name === 'ftphost')?.value).toBe('ftp.example.com')
-  })
-
-  it('saves the shown fields under their saved name and drops the rest', () => {
-    const values = {
-      type: 'ftp',
-      name: 'Files',
-      ftphost: 'ftp.example.com',
-      ftpport: '2121',
-      host: 'ssh-host',
-      smbshare: 'x',
-    }
-    const payload = storagePayload(values, fields)
-    expect(payload).toMatchObject({ type: 'ftp', name: 'Files', host: 'ftp.example.com', port: '2121' })
-    expect(payload).not.toHaveProperty('ftphost')
-    expect(payload).not.toHaveProperty('smbshare')
-    expect(payload).not.toHaveProperty('bucket')
+  it('SSH is the only server type and has no storage fields', () => {
+    expect(SERVER_TYPES).toEqual([['ssh', 'type.ssh']])
+    expect(fields).toEqual([])
+    expect(shown('ssh')).toEqual([])
   })
 
   it('keeps the SSH address of an SSH server', () => {
@@ -85,15 +54,5 @@ describe('summary', () => {
     const state = initialState(input, fields, {}, name => name)
     state.mode = 'bastion'
     expect(rows(state, parts({ name: 'Jump' })).network).toContain('Jump')
-  })
-
-  it('reads the address of a storage from its own fields', () => {
-    const state = initialState(input, fields, {}, name => name)
-    state.type = 'ftp'
-    Object.assign(state.storage, { ftphost: 'ftp.example.com', ftpport: '21', ftpuser: 'anon' })
-    const summary = rows(state)
-    expect(summary.host).toBe('ftp.example.com : 21')
-    expect(summary.user).toBe('anon')
-    expect(summary).not.toHaveProperty('auth')
   })
 })

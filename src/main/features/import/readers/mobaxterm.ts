@@ -1,10 +1,10 @@
 // MobaXterm: MobaXterm.ini, sections [Bookmarks] / [Bookmarks_N]. A session line reads
-// "#<type>#<icon>%host%port%user%..." with type 109 SSH, 140 SFTP, 130 FTP. Passwords: [Passwords]
+// "#<type>#<icon>%host%port%user%..." with type 109 SSH, 140 SFTP (130 FTP is skipped: removed in 2.5.18). Passwords: [Passwords]
 // "ssh22:user@host=<base64>", readable only with the master password.
 import { mobaxtermPassword } from '../client-secrets'
 import { checkSize, ini, joinGroup, type Entry } from './common'
 
-const TYPES: Record<string, string> = { 109: 'ssh', 140: 'ssh', 130: 'ftp' }
+const TYPES: Record<string, string> = { 109: 'ssh', 140: 'ssh' }
 
 function passwordOf(raw: string | undefined, master: string | undefined): Pick<Entry, 'pass' | 'pw'> {
   if (!raw) return { pw: 'none' }
@@ -20,7 +20,6 @@ function sessionOf(name: string, value: string, group: string | undefined): Omit
   const [host, port, user = ''] = (found[2] as string).split('%')
   const type = TYPES[found[1] as string]
   if (!type || !host) return null
-  if (type === 'ftp') return { name, group, type, host, port: Number(port) || 21, user, security: 'none' }
   return { name, group, type, host, port: Number(port) || 22, user }
 }
 
@@ -36,7 +35,7 @@ export function mobaxterm(text: string, { master }: { master?: string } = {}): E
     for (const [name, value] of section.order) {
       const session = sessionOf(name, value, group)
       if (!session) continue
-      const scheme = session.type === 'ftp' ? 'ftp' : 'ssh'
+      const scheme = 'ssh'
       const raw =
         stored.get(`${scheme}${session.port}:${session.user}@${session.host}`.toLowerCase()) ??
         stored.get(`${session.user}@${session.host}`.toLowerCase())

@@ -21,32 +21,9 @@ function bookmarkOf(xml: string): Bookmark {
   return bookmark
 }
 
-/** ftp is plain, ftp-tls is FTPS (implicit on port 990, explicit otherwise) */
-function ftp(base: Base, bookmark: Bookmark, port: number | undefined): Entry {
-  const ftpPort = port || 21
-  let security = 'none'
-  if (bookmark.Protocol === 'ftp-tls') security = ftpPort === 990 ? 'implicit' : 'explicit'
-  return { ...base, port: ftpPort, type: 'ftp', security }
-}
-
-function webdav(base: Base, bookmark: Bookmark, port: number | undefined): Entry {
-  const secure = bookmark.Protocol === 'davs'
-  const portPart = port && port !== (secure ? 443 : 80) ? ':' + port : ''
-  const path = (bookmark.Path || '').replace(/^\/+/, '')
-  return {
-    ...base,
-    type: 'webdav',
-    url: `${secure ? 'https' : 'http'}://${base.host}${portPart}${path ? '/' + path : ''}`,
-  }
-}
-
 const READERS: Record<string, (base: Base, bookmark: Bookmark, port: number | undefined) => Entry> = {
-  ftp,
-  'ftp-tls': ftp,
   sftp: (base, bookmark, port) =>
     ({ ...base, port: port || 22, key: bookmark['Private Key File'] || undefined }) as Entry,
-  dav: webdav,
-  davs: webdav,
 }
 
 export function parseDuck(xml: string): Entry | null {

@@ -36,13 +36,9 @@ it('client imports', async () => {
     key: undefined,
     pw: 'external',
   })
-  assert.strictEqual(parseDuck(duck.replace('>sftp<', '>ftp<')).security, 'none')
-  assert.strictEqual(parseDuck(duck.replace('>sftp<', '>ftp-tls<')).security, 'explicit')
-  assert.strictEqual(parseDuck(duck.replace('>sftp<', '>ftp-tls<').replace('2222', '990')).security, 'implicit')
-  // the cloud types were removed in 2.5.17: their bookmarks are skipped
-  for (const protocol of ['s3', 'azure', 'dropbox', 'onedrive', 'googledrive'])
+  // FTP/WebDAV were removed in 2.5.18 and the cloud types in 2.5.17: their bookmarks are skipped
+  for (const protocol of ['ftp', 'ftp-tls', 'dav', 'davs', 's3', 'azure', 'dropbox', 'onedrive', 'googledrive'])
     assert.strictEqual(parseDuck(duck.replace('>sftp<', `>${protocol}<`)), null, protocol)
-  assert.strictEqual(parseDuck(duck.replace('>sftp<', '>davs<').replace('2222', '443')).url, 'https://10.0.0.5')
   assert.strictEqual(parseDuck(duck.replace('>sftp<', '>irods<')), null)
 
   // ---------- FileZilla ----------
@@ -53,13 +49,8 @@ it('client imports', async () => {
   const fzr = imp.filezilla(fz)
   assert.deepStrictEqual(
     fzr.map(e => [e.name, e.type, e.group, e.pw, e.pass]),
-    [
-      ['A', 'ssh', 'Prod', 'ok', 's3cr€t'],
-      ['B', 'ftp', 'Prod', 'locked', undefined],
-      ['C', 'ftp', undefined, 'none', undefined],
-    ],
+    [['A', 'ssh', 'Prod', 'ok', 's3cr€t']], // the FTP entries are skipped: removed in 2.5.18
   )
-  assert.strictEqual(fzr[1].security, 'implicit')
   assert.throws(() => imp.filezilla('<!DOCTYPE x><FileZilla3/>'))
 
   // ---------- WinSCP: encoder from the documented algorithm, decoded back ----------
@@ -85,10 +76,7 @@ Password=A35D0011
 UserName=dflt`
   assert.deepStrictEqual(
     imp.winscp(winscpIni).map(e => [e.name, e.group, e.type, e.port, e.pw, e.pass, e.security]),
-    [
-      ['web one', 'Prod', 'ssh', 2222, 'ok', 'pw1', undefined],
-      ['ftp', undefined, 'ftp', 990, 'locked', undefined, 'implicit'],
-    ],
+    [['web one', 'Prod', 'ssh', 2222, 'ok', 'pw1', undefined]], // the FTP session is skipped
   )
 
   // ---------- registry ----------
@@ -132,11 +120,8 @@ HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\my%20box
   const conf = `[box]\ntype = sftp\nhost = h.example\nuser = u\npass = YWFhYWFhYWFhYWFhYWFhYXMaGgIlEQ\n[bucket]\ntype = s3\naccess_key_id = AK\nsecret_access_key = SK\nregion = eu-west-3\n[dav]\ntype = webdav\nurl = https://dav.example/remote.php\nuser = w\n[gd]\ntype = drive\n`
   assert.deepStrictEqual(
     imp.rclone(conf).map(e => [e.name, e.type, e.pass, e.pw]),
-    // the s3 and drive remotes are skipped: those types were removed in 2.5.17
-    [
-      ['box', 'ssh', 'potato', 'ok'],
-      ['dav', 'webdav', undefined, 'none'],
-    ],
+    // the s3, drive and webdav remotes are skipped: those types were removed
+    [['box', 'ssh', 'potato', 'ok']],
   )
   {
     // encrypted rclone.conf (secretbox)
@@ -155,7 +140,7 @@ HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\my%20box
       () => imp.rclone(text, { master: 'bad' }),
       (e: any) => e.code === 'master_wrong',
     )
-    assert.strictEqual(imp.rclone(text, { master: 'pw' }).length, 2)
+    assert.strictEqual(imp.rclone(text, { master: 'pw' }).length, 1)
   }
 
   // ---------- SecureCRT Password V2 (02 and 03), encoded as SecureCRT does ----------
@@ -222,10 +207,7 @@ HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\my%20box
   const moba = `[Bookmarks]\nSubRep=\nImgNum=42\nweb=#109#0%web.lan%22%root%%-1%-1%%%\n[Bookmarks_1]\nSubRep=Prod\\DB\nImgNum=41\nftp=#130#0%ftp.lan%21%bob%\n[Passwords]\nssh22:root@web.lan=${mobaEncode('mobapw', 'master!')}\n`
   assert.deepStrictEqual(
     imp.mobaxterm(moba).map(e => [e.name, e.group, e.type, e.pw]),
-    [
-      ['web', undefined, 'ssh', 'master'],
-      ['ftp', 'Prod / DB', 'ftp', 'none'],
-    ],
+    [['web', undefined, 'ssh', 'master']], // the FTP bookmark is skipped
   )
   assert.strictEqual(imp.mobaxterm(moba, { master: 'master!' })[0].pass, 'mobapw')
 
@@ -287,11 +269,11 @@ HKEY_CURRENT_USER\\Software\\SimonTatham\\PuTTY\\Sessions\\my%20box
   assert.strictEqual(n.match, serverKey({ host: 'h.example', port: 22, user: 'me' }))
   assert.strictEqual(normalize({ type: 'ssh', host: 'bad host', user: 'u' }, ev), null)
   assert.strictEqual(normalize({ type: 'ssh', host: 'h', user: 'u', key: '/nonexistent/key' }, ev).keyDropped, true)
+  // a removed type never becomes a server
   assert.strictEqual(
-    normalize({ type: 'webdav', host: 'dav.example', url: 'https://dav.example/dav', user: 'AK' }, ev).match,
-    'webdav|dav.example|443|ak',
+    normalize({ type: 'webdav', host: 'dav.example', url: 'https://dav.example/dav', user: 'AK' }, ev),
+    null,
   )
-  // a removed cloud type never becomes a server
   assert.strictEqual(
     normalize({ type: 's3', host: 's3.amazonaws.com', url: 'https://s3.amazonaws.com', user: 'AK' }, ev),
     null,

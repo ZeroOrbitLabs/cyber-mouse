@@ -58,19 +58,9 @@ const withSlash = (path: string): string => (path.startsWith('/') ? path : '/' +
 const login = (user?: string): string => (user ? encodeURIComponent(user) + '@' : '')
 const portOf = (value: number | string | undefined, standard: number): string =>
   value && Number(value) !== standard ? ':' + value : ''
-const trimmed = (url?: string): string => String(url || '').replace(/\/+$/, '')
-
-function ftpUrl(server: UrlServer, path: string): string {
-  const schemes: Record<string, string> = { none: 'ftp', implicit: 'ftps' }
-  const scheme = schemes[server.security ?? ''] ?? 'ftpes'
-  return `${scheme}://${login(server.user)}${server.host}${portOf(server.port, scheme === 'ftps' ? 990 : 21)}${path}`
-}
 
 const URLS: Record<string, (server: UrlServer, path: string, bucket: string) => string> = {
   ssh: (s, path) => `sftp://${login(s.user)}${s.host}${portOf(s.port, 22)}${path}`,
-  ftp: ftpUrl,
-  webdav: (s, path) => trimmed(s.url) + path,
-  smb: (s, path, bucket) => `smb://${s.host}${bucket}${path}`,
   local: (_s, path) => 'file://' + path,
 }
 

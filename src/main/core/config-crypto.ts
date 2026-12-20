@@ -5,7 +5,7 @@
 // parameter set) and X25519 each contribute a shared secret, HKDF-SHA-512 combines
 // them, and AES-256-GCM encrypts the file. Breaking either leg alone is not enough
 // to read a sealed file. The identity's private keys never touch disk in clear:
-// they are wrapped by the OS keychain (Electron safeStorage) in userData, mode 600.
+// they are wrapped by the secret store (core/secrets) in userData, mode 600.
 // Without a keychain there is no identity and no sealing (legacy plaintext), rather
 // than a key stored next to the data it protects. A sealed file that cannot be
 // opened is an error, never silently skipped or overwritten. Rollback to an older
@@ -16,7 +16,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ml_kem1024 } from '@noble/post-quantum/ml-kem.js'
-import { decryptSecret, encryptSecret, keychainAvailable } from './secrets'
+import { decryptSecret, encryptSecret, isLegacySecret, keychainAvailable } from './secrets'
 
 const FORMAT = 'cyber-mouse-sealed'
 const INFO = 'cyber-mouse config v1'
@@ -137,7 +137,7 @@ interface StoredIdentity {
   version: 1
   mlkemPublic: string
   xPublic: string
-  /** JSON {mlkemSecret, xSecret} base64, wrapped by the OS keychain */
+  /** JSON {mlkemSecret, xSecret} base64, wrapped by the secret store */
   wrappedPrivate: string
 }
 
@@ -171,6 +171,18 @@ function loadIdentity(file: string): Identity {
   const stored = JSON.parse(fs.readFileSync(file, 'utf8')) as StoredIdentity
   if (stored.version !== 1) throw new Error('sealed config: unsupported identity')
   const priv = JSON.parse(decryptSecret(stored.wrappedPrivate) ?? '') as { mlkemSecret: string; xSecret: string }
+  // One-time migration off the macOS Keychain (see core/secrets): rewrite
+  // the wrapped identity in the local format so later launches never prompt.
+  if (isLegacySecret(stored.wrappedPrivate)) {
+    try {
+      const migrated = { ...stored, wrappedPrivate: encryptSecret(JSON.stringify(priv), 'keychain_unavailable') }
+      const temp = file + '.tmp'
+      fs.writeFileSync(temp, JSON.stringify(migrated, null, 2), { mode: 0o600 })
+      fs.renameSync(temp, file)
+    } catch {
+      /* the in-memory identity is correct; migration retries next launch */
+    }
+  }
   return {
     mlkemPublic: unb64(stored.mlkemPublic, 1568),
     xPublic: unb64(stored.xPublic, 32),

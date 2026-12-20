@@ -40,5 +40,4 @@ it('release notes and what is new', async () => {
     'a release without its notes fails',
   )
   assert.throws(() => buildChangelog({ readme: '### 2.0.0\n\n### 1.9.0\n- b', version: '2.0.0' }), /no "- " bullet/)
-
 })

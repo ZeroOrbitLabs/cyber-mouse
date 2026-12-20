@@ -57,7 +57,7 @@ function readableKey(key: unknown, home: string): string | undefined {
   }
 }
 
-/** the fields the form takes; SSH and FTP get their default user */
+/** the fields the form takes; SSH gets its default user */
 function draftOf(entry: Entry, type: string, user: ImportUser): ImportDraft {
   const name = String(entry.name || entry.host || '')
     .trim()
@@ -66,7 +66,7 @@ function draftOf(entry: Entry, type: string, user: ImportUser): ImportDraft {
   if (type !== 'ssh') draft.type = type
   if (entry.port) draft.port = Number(entry.port)
   for (const key of ['security', 'url', 'bucket'] as const) if (entry[key]) draft[key] = entry[key]
-  return type === 'ssh' ? withSshDefaults(draft, entry, user) : withFtpUser(draft, type)
+  return type === 'ssh' ? withSshDefaults(draft, entry, user) : draft
 }
 
 /** SSH: the local user and port 22 by default, the private key when it can be read */
@@ -75,11 +75,6 @@ function withSshDefaults(draft: ImportDraft, entry: Entry, user: ImportUser): Im
   draft.port ||= 22
   const key = entry.key ? readableKey(entry.key, user.home) : undefined
   return key ? { ...draft, key } : draft
-}
-
-function withFtpUser(draft: ImportDraft, type: string): ImportDraft {
-  if (type === 'ftp') draft.user ||= 'anonymous'
-  return draft
 }
 
 /** the host and port the server is reached at: those of its storage endpoint for the files-only types */

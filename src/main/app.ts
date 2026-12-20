@@ -1,5 +1,8 @@
 // The composition root: the services every feature shares, then the features themselves.
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { app, powerMonitor } from 'electron'
 import type { AppContext, Platform } from './core/app-context'
 import { audit, initAuditLog } from './core/audit-log'
@@ -11,6 +14,7 @@ import { KeyHelperManager, keyHelperBinaryPath } from './core/key-helper'
 import type { WorkspaceExtension } from './core/extension'
 import { translator } from './core/i18n'
 import { ServerDirectory } from './core/server-directory'
+import { initSecrets } from './core/secrets'
 import { SettingsStore } from './core/settings-store'
 import { formatFingerprint, SshConnector } from './core/ssh-connector'
 import { createLocalExtension } from './core/local-extension'
@@ -32,7 +36,6 @@ import { registerSync } from './features/sync/ipc'
 import { registerTerminals } from './features/terminal/ipc'
 import { registerTransfers } from './features/transfers/ipc'
 import { registerTunnels } from './features/tunnels/ipc'
-import * as smbStorage from './features/storage/smb-storage'
 
 // Rust key helper: holds file keys and signs outside Electron; when the
 // Touch ID lock is on, every signature also asks for the fingerprint
@@ -50,6 +53,7 @@ function createKeyHelper(platform: Platform, userData: string, t: (key: string) 
 // eslint-disable-next-line max-lines-per-function -- composition root wiring
 export function createContext(platform: Platform): AppContext {
   const userData = app.getPath('userData')
+  initSecrets(userData)
   initAuditLog(userData)
   const window = new WindowHost()
   const settings = new SettingsStore(userData, platform.isMas)
@@ -160,8 +164,33 @@ export function registerFeatures(ctx: AppContext): Features {
   serverFeatures.setTunnelRemover(serverId => tunnels.removeServer(serverId))
   return {
     onReady() {
-      // shares left mounted by a crash
-      if (!ctx.platform.isMas) smbStorage.cleanupStaleMounts().catch(() => {})
+      // SMB was removed in 2.5.18: unmount shares a crash of an older build
+      // left mounted, and remove their empty mount points. One-time cleanup.
+      if (process.platform === 'darwin' && !ctx.platform.isMas) {
+        execFile('mount', [], (_error, stdout) => {
+          try {
+            for (const m of stdout.matchAll(/on (\S*cyberdog-smb-\S*) \(smbfs/g)) {
+              const mountPoint = m[1] ?? ''
+              execFile('umount', [mountPoint], () => {
+                try {
+                  fs.rmdirSync(mountPoint)
+                } catch {
+                  // already gone or not empty
+                }
+              })
+            }
+            for (const name of fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('cyberdog-smb-'))) {
+              try {
+                fs.rmdirSync(path.join(os.tmpdir(), name))
+              } catch {
+                // still mounted; a later launch retries
+              }
+            }
+          } catch {
+            // best-effort cleanup only
+          }
+        })
+      }
       // watch events may have been missed while asleep
       powerMonitor.on('resume', () => sync.rescanAll())
       ctx.settings.load(ctx.app.getLocale().slice(0, 2))

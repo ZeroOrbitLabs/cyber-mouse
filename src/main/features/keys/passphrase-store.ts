@@ -10,7 +10,7 @@
 // The legacy per-entry format is read once and migrated to v2.
 import fs from 'node:fs'
 import path from 'node:path'
-import { decryptOrEmpty, encryptSecret, keychainAvailable } from '../../core/secrets'
+import { decryptOrEmpty, encryptSecret, isLegacySecret, keychainAvailable } from '../../core/secrets'
 
 export interface PassphraseStore {
   /** every stored passphrase, decrypted, by key id (key file path or 'cloud:<server id>') */
@@ -106,6 +106,7 @@ function loadLegacy(raw: Record<string, unknown>): LoadedStore | null {
   return { values, generation: 0 }
 }
 
+// eslint-disable-next-line max-lines-per-function -- one store: load, migrate, save, forget
 export function createPassphraseStore(file: string): PassphraseStore {
   const backupFile = file + '.bak'
   const write = (values: Map<string, string>, generation = 1): void => {
@@ -115,18 +116,22 @@ export function createPassphraseStore(file: string): PassphraseStore {
     // Second encrypted copy: torn/corrupt primary recovers without re-entry.
     writeAtomic(backupFile, contents)
   }
+  // Rewrite in the current format: legacy per-entry, or a v2 blob still
+  // encrypted with the macOS Keychain (one-time migration, see core/secrets).
+  const migrate = (loaded: LoadedStore | null, raw: Record<string, unknown>): void => {
+    const stale = raw.v !== 2 ? keychainAvailable() : isLegacySecret(raw.blob as string)
+    if (!loaded || !stale || loaded.values.size === 0) return
+    try {
+      write(loaded.values, loaded.generation || 1)
+    } catch {
+      /* in-memory map is still correct */
+    }
+  }
   const loadFile = (target: string, migrateLegacy: boolean): LoadedStore | null | undefined => {
     const raw = readRaw(target)
     if (raw === undefined || raw === null) return raw
-    if (raw.v === 2) return loadV2(raw)
-    const loaded = loadLegacy(raw)
-    if (loaded && migrateLegacy && keychainAvailable() && loaded.values.size > 0) {
-      try {
-        write(loaded.values, 1)
-      } catch {
-        /* in-memory map is still correct */
-      }
-    }
+    const loaded = raw.v === 2 ? loadV2(raw) : loadLegacy(raw)
+    if (migrateLegacy) migrate(loaded, raw)
     return loaded
   }
   // Null when a stored blob exists but cannot be decrypted right now (e.g.
@@ -183,8 +188,7 @@ export function createPassphraseStore(file: string): PassphraseStore {
         const raw = readRaw(target)
         return raw && Number.isInteger(raw.generation) ? (raw.generation as number) : 0
       }
-      const generation =
-        Math.max(loadOrNull()?.generation ?? 0, rawGeneration(file), rawGeneration(backupFile)) + 1
+      const generation = Math.max(loadOrNull()?.generation ?? 0, rawGeneration(file), rawGeneration(backupFile)) + 1
       try {
         write(new Map(), generation)
       } catch {

@@ -60,10 +60,14 @@ it('passphrase store', () => {
     fs.writeFileSync(file, JSON.stringify({ v: 2, generation: 5, blob: blob({ k: 'new' }) }), { mode: 0o600 })
     fs.writeFileSync(file + '.bak', JSON.stringify({ v: 2, generation: 3, blob: blob({ k: 'old' }) }), { mode: 0o600 })
     assert.equal(createPassphraseStore(file).load().get('k'), 'new')
-    fs.writeFileSync(file + '.bak', JSON.stringify({ v: 2, generation: 5, blob: blob({ k: 'tie-bak' }) }), { mode: 0o600 })
+    fs.writeFileSync(file + '.bak', JSON.stringify({ v: 2, generation: 5, blob: blob({ k: 'tie-bak' }) }), {
+      mode: 0o600,
+    })
     assert.equal(createPassphraseStore(file).load().get('k'), 'new')
     // higher-generation backup beats primary (crash between writes)
-    fs.writeFileSync(file + '.bak', JSON.stringify({ v: 2, generation: 9, blob: blob({ k: 'bak-new' }) }), { mode: 0o600 })
+    fs.writeFileSync(file + '.bak', JSON.stringify({ v: 2, generation: 9, blob: blob({ k: 'bak-new' }) }), {
+      mode: 0o600,
+    })
     assert.equal(createPassphraseStore(file).load().get('k'), 'bak-new')
     // forget tombstone beats a surviving backup (crash mid-forget)
     fs.writeFileSync(file, JSON.stringify({ v: 2, forgotten: true }), { mode: 0o600 })
@@ -82,11 +86,15 @@ it('passphrase store', () => {
     assert.equal(fs.existsSync(file + '.bak'), false)
     // tombstone generation beats surviving backup; next save stays above it
     fs.writeFileSync(file, JSON.stringify({ v: 2, forgotten: true, generation: 20 }), { mode: 0o600 })
-    fs.writeFileSync(file + '.bak', JSON.stringify({ v: 2, generation: 7, blob: blob({ old: 'gone' }) }), { mode: 0o600 })
+    fs.writeFileSync(file + '.bak', JSON.stringify({ v: 2, generation: 7, blob: blob({ old: 'gone' }) }), {
+      mode: 0o600,
+    })
     // keep the backup undeletable-looking by restoring it after load cleanup
     assert.equal(createPassphraseStore(file).load().size, 0)
     fs.writeFileSync(file, JSON.stringify({ v: 2, forgotten: true, generation: 20 }), { mode: 0o600 })
-    fs.writeFileSync(file + '.bak', JSON.stringify({ v: 2, generation: 7, blob: blob({ old: 'gone' }) }), { mode: 0o600 })
+    fs.writeFileSync(file + '.bak', JSON.stringify({ v: 2, generation: 7, blob: blob({ old: 'gone' }) }), {
+      mode: 0o600,
+    })
     store.save('x', 'y')
     assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).generation, 21)
     assert.equal(createPassphraseStore(file).load().get('old'), undefined)

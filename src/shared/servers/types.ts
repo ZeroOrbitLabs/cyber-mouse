@@ -1,6 +1,6 @@
 // Servers, groups, saved paths and quick actions as the interface sees them (never a secret).
 
-/** s3, azure, azurefiles, dropbox, onedrive and gdrive were removed in 2.5.17; they stay in the union so a saved
+/** ftp, webdav and smb were removed in 2.5.18, the cloud types in 2.5.17; they stay in the union so a saved
  * server of one of those types is kept (and shown) as it is, never silently connected or deleted. */
 export type ServerType =
   'ssh' | 'ftp' | 's3' | 'azure' | 'azurefiles' | 'webdav' | 'smb' | 'dropbox' | 'onedrive' | 'gdrive' | 'local'
@@ -23,7 +23,7 @@ export interface ServerFields {
   port: number
   user?: string
   url?: string
-  /** the SMB share */
+  /** the share of a removed SMB server, kept so the record round-trips */
   bucket?: string
   security?: string
   insecureTls?: boolean

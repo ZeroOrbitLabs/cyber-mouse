@@ -1,4 +1,4 @@
-// The interface every storage protocol implements (WebDAV, FTP, SMB, the local disk), made to look like an SFTP
+// The interface the local disk implements, made to look like an SFTP
 // session by sftp-over.ts. Paths are POSIX-style and absolute ('/a/b').
 import type { Readable } from 'node:stream'
 

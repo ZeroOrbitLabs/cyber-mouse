@@ -2,8 +2,10 @@
 
 All notable changes to Cyber Mouse (this fork) are documented here.
 
-## Unreleased
+## 2.5.18 — 2026-12-20
 
+- **Removed FTP/FTPS, WebDAV and SMB.** SSH / SFTP is the only server type now. Saved servers of the removed types are preserved in data, display in the list, and fail to connect/edit with a clear removed-type error; they are never silently deleted. FTP/WebDAV entries are skipped on import.
+- **Fixed the macOS Keychain password prompt on every launch.** The self-signed release identity has no Apple Team ID, so macOS does not persist "Always Allow" for the safeStorage item. Secrets on macOS now use a local AES-256-GCM key in a mode-600 file in the app data folder and never prompt; existing Keychain-encrypted secrets decrypt once (one last prompt) and migrate automatically. Remembered passphrases still persist until Forget.
 - **Documentation cleanup**: README, README.fr.md, site/ marketing and comparison pages, and docs/ no longer claim removed features (cloud storage backends, secret vaults, sign-in/teams, updater, Transfers panel, quick actions, built-in editor, bastions, Behavior/Options/Need help, import/export configuration, VS Code SSH config import). No app changes.
 
 ## 2.5.17 — 2026-12-18
