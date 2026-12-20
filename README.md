@@ -317,7 +317,7 @@ Cyber Mouse publishes **macOS universal builds only**: no Windows or Linux build
 Cyber Mouse is open source (MIT): every line that touches your servers and passwords is in this repository.
 
 **Passwords and keys**
-- Saved passwords are **encrypted on your Mac** (AES-256-GCM, key in a mode-600 file in the app data folder; since 2.5.18, because macOS does not persist Keychain "Always Allow" for a self-signed app without a Team ID and prompted on every launch). Existing Keychain-encrypted secrets migrate automatically after one last prompt.
+- Saved passwords are **encrypted on your Mac** with hybrid X25519 + ML-KEM-768 envelope encryption (AES-256-GCM data; since 2.5.19). The private identity is in a mode-600 file in the app data folder — a temporary home until it can live on a YubiKey/PIV token — because macOS does not persist Keychain "Always Allow" for a self-signed app without a Team ID and prompted on every launch. Hybrid protects captured files against future quantum decryption; it does not stop another process running as the same user from reading the identity file. Existing Keychain and 2.5.18 secrets migrate automatically.
 - A password is decrypted in memory only when you connect, handed to the SSH library ([ssh2](https://github.com/mscdex/ssh2)), and the authentication fields are cleared once the connection is set up.
 - `sudo` passwords are sent over the encrypted SSH channel on stdin, never on a command line.
 
@@ -401,6 +401,11 @@ The static files in [site/](site/) describe Cyber Mouse as it is since 2.5.18: m
 ## Release notes
 
 Every version is on the [GitHub releases](https://github.com/ZeroOrbitLabs/cyber-mouse/releases) page. Entries below describe the version they shipped in; features removed later are noted in the removal entries above them. 
+
+### 2.5.19
+
+- **Hybrid secret encryption on macOS:** stored secrets now use X25519 + ML-KEM-768 hybrid envelope encryption (HKDF-SHA-512, AES-256-GCM data). The private identity is in a mode-600 file in the app data folder — a temporary home until it can live on a YubiKey/PIV token. Hybrid protects captured files against future quantum decryption; it does not stop another process running as the same user from reading the identity file. Existing Keychain and 2.5.18 secrets migrate automatically; remembered passphrases still persist until Forget.
+- Existing servers, keys and remembered passphrases are untouched.
 
 ### 2.5.18
 

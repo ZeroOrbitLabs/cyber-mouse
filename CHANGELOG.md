@@ -2,6 +2,10 @@
 
 All notable changes to Cyber Mouse (this fork) are documented here.
 
+## 2.5.19 — 2026-12-20
+
+- **Hybrid secret encryption on macOS:** stored secrets now use X25519 + ML-KEM-768 hybrid envelope encryption (HKDF-SHA-512, AES-256-GCM data). The private identity is in a mode-600 file in the app data folder — a temporary home until it can live on a YubiKey/PIV token. Hybrid protects captured files against future quantum decryption; it does not stop another process running as the same user from reading the identity file. Existing Keychain and 2.5.18 secrets migrate automatically; remembered passphrases still persist until Forget.
+
 ## 2.5.18 — 2026-12-20
 
 - **Removed FTP/FTPS, WebDAV and SMB.** SSH / SFTP is the only server type now. Saved servers of the removed types are preserved in data, display in the list, and fail to connect/edit with a clear removed-type error; they are never silently deleted. FTP/WebDAV entries are skipped on import.

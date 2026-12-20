@@ -1,5 +1,13 @@
 [
   {
+    "version": "2.5.19",
+    "date": "2026-12-20",
+    "notes": [
+      "**Hybrid secret encryption on macOS:** stored secrets now use X25519 + ML-KEM-768 hybrid envelope encryption (HKDF-SHA-512, AES-256-GCM data). The private identity is in a mode-600 file in the app data folder — a temporary home until it can live on a YubiKey/PIV token. Hybrid protects captured files against future quantum decryption; it does not stop another process running as the same user from reading the identity file. Existing Keychain and 2.5.18 secrets migrate automatically; remembered passphrases still persist until Forget.",
+      "Existing servers, keys and remembered passphrases are untouched."
+    ]
+  },
+  {
     "version": "2.5.18",
     "date": "2026-12-20",
     "notes": [

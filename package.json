@@ -1,7 +1,7 @@
 {
   "name": "cyber-mouse",
   "productName": "Cyber Mouse",
-  "version": "2.5.18",
+  "version": "2.5.19",
   "description": "A modern terminal and server-health dashboard for your SSH servers (macOS universal).",
   "main": "out/main/index.js",
   "scripts": {
