@@ -2,6 +2,13 @@
 
 All notable changes to Cyber Mouse (this fork) are documented here.
 
+## 2.5.20 — 2026-12-20
+
+- **Weak-network SSH stability:** sessions now tolerate 90 seconds of silence (keepalive every 15s, 6 unanswered) instead of 45, and known-host handshakes get 30 seconds instead of 15. Timing only — no protocol, cipher or auth setting is forced, so this cannot lock anyone out; a truly dead peer is simply detected later.
+- **Host-key prompt hardening:** a first-connect prompt is bound to the exact fingerprint shown; concurrent connections cannot trust a different key, and a failed save no longer leaves the key trusted in memory.
+- **Biometric gate fails closed:** if Touch ID gating is on and the key helper is unavailable, direct-key signing is refused instead of falling back to ungated key handling.
+- **Connection setup errors** now reject cleanly instead of hanging; missing key files no longer crash the bastion path; config identity writes are atomic with fsync.
+
 ## 2.5.19 — 2026-12-20
 
 - **Hybrid secret encryption on macOS:** stored secrets now use X25519 + ML-KEM-768 hybrid envelope encryption (HKDF-SHA-512, AES-256-GCM data). The private identity is in a mode-600 file in the app data folder — a temporary home until it can live on a YubiKey/PIV token. Hybrid protects captured files against future quantum decryption; it does not stop another process running as the same user from reading the identity file. Existing Keychain and 2.5.18 secrets migrate automatically; remembered passphrases still persist until Forget.

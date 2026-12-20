@@ -203,11 +203,15 @@ function loadHybridIdentity(create: boolean): HybridIdentity {
     fs.linkSync(temp, file)
     // Persist the directory entry too: cm2 blobs saved after this must never
     // outlive the identity that opens them.
-    const dirFd = fs.openSync(path.dirname(file), 'r')
     try {
-      fs.fsyncSync(dirFd)
-    } finally {
-      fs.closeSync(dirFd)
+      const dirFd = fs.openSync(path.dirname(file), 'r')
+      try {
+        fs.fsyncSync(dirFd)
+      } finally {
+        fs.closeSync(dirFd)
+      }
+    } catch {
+      /* directory fsync unsupported here; the file itself is fsynced */
     }
     hybridIdentity = identity
   } catch (error) {

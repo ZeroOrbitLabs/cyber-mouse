@@ -1,6 +1,6 @@
 // Security hardening: backup import guard, download path safety, web-only
 // external URLs, stale SSH agent socket.
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import net from 'node:net'
@@ -116,5 +116,17 @@ describe('audit log', () => {
     assert.equal(entry.event, 'backup.exported')
     assert.equal(entry.count, 3)
     assert.equal(fs.statSync(file).mode & 0o777, 0o600)
+  })
+})
+
+describe('weak-network SSH tolerance', () => {
+  it('survives 90s of silence and allows a 30s handshake, forcing nothing else', async () => {
+    const { weakNetworkConnectOptions } = await import('../../../src/main/core/ssh-connector')
+    expect(weakNetworkConnectOptions('fp')).toEqual({
+      keepaliveInterval: 15000,
+      keepaliveCountMax: 6,
+      readyTimeout: 30000,
+    })
+    expect(weakNetworkConnectOptions(undefined).readyTimeout).toBe(120000)
   })
 })

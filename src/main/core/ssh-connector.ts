@@ -14,7 +14,7 @@ export const KEY_PASSPHRASE_REQUIRED = 'KEY_PASSPHRASE_REQUIRED'
 /** ssh2's error for a key it reads but does not know (it is not a wrong passphrase) */
 export const UNSUPPORTED_KEY_TYPE = /Unsupported (?:OpenSSH )?(?:private |public )?key type/i
 
-const READY_TIMEOUT = 15000
+const READY_TIMEOUT = 30000
 
 /** The agent socket path when it exists and is a socket, else undefined. */
 export function usableAgentSocket(sock: string | undefined): string | undefined {
@@ -39,14 +39,19 @@ export const strictPostQuantumAlgorithms = () => ({ kex: ['mlkem768x25519-sha256
 /** Standard connection timing: no slow-network cipher/compress/kex limits and
  * no forced TCP_NODELAY. A first-connect fingerprint prompt gets a longer
  * readyTimeout so it does not race the handshake timeout. */
-export function standardConnectOptions(knownFingerprint: string | undefined): {
+export function weakNetworkConnectOptions(knownFingerprint: string | undefined): {
   keepaliveInterval: number
   keepaliveCountMax: number
   readyTimeout: number
 } {
+  // Weak-network tolerance: a keepalive every 15s, but only give up after
+  // 6 unanswered (90s of silence) instead of 3, so a tunnel stall, roaming
+  // handover or congested link does not drop a live session. Detection of a
+  // truly dead peer is slower; nothing else changes — no protocol, cipher or
+  // auth setting is forced, so this cannot lock a user out.
   return {
     keepaliveInterval: KEEPALIVE,
-    keepaliveCountMax: 3,
+    keepaliveCountMax: 6,
     readyTimeout: knownFingerprint ? READY_TIMEOUT : 120000,
   }
 }
@@ -118,15 +123,21 @@ export class SshConnector {
     return auth?.privateKey || (server.key && fs.existsSync(server.key) ? fs.readFileSync(server.key) : undefined)
   }
 
+  private readKeyFile(key: string | undefined): Buffer | undefined {
+    if (!key) return undefined
+    try {
+      return fs.readFileSync(key)
+    } catch {
+      return undefined
+    }
+  }
+
   /** Credentials for the workspace extension (bastion hops). */
   async credentials(server: StoredServer) {
     const auth = await this.deps.extension().connectionAuth(server)
     return {
       password: server.authMode === 'key' ? undefined : (auth?.password ?? decryptSecret(server.pass)),
-      privateKey:
-        server.authMode === 'password'
-          ? undefined
-          : auth?.privateKey || (server.key ? fs.readFileSync(server.key) : undefined),
+      privateKey: server.authMode === 'password' ? undefined : auth?.privateKey || this.readKeyFile(server.key),
       passphrase: auth?.passphrase || (server.key ? this.passphrases.get(server.key) : undefined),
       agent: this.agent(auth),
       agentForward: this.forwardsAgent(server, auth),
@@ -151,7 +162,9 @@ export class SshConnector {
           this.pending.add(pending)
           client.once('close', () => reject(new Error(auth.error || 'connection_closed')))
         }
-        void this.start(client, server, auth, { resolve, reject })
+        void this.start(client, server, auth, { resolve, reject }).catch(error =>
+          reject(error instanceof Error ? error : new Error(String(error))),
+        )
       })
     } finally {
       if (pending) this.pending.delete(pending)
@@ -182,6 +195,7 @@ export class SshConnector {
     let agent = this.agent(auth)
     let agentForward = this.forwardsAgent(server, auth)
     const helper = await this.helperSocket(server, auth, passphrase, agentForward)
+    if (helper === 'gate-failed') return done.reject(new Error('key_helper_unavailable'))
     if (helper === 'need-passphrase') {
       // Do not drop the remembered passphrase here: the helper can report
       // need-passphrase for a transient/locked-keychain failure, and the
@@ -222,7 +236,7 @@ export class SshConnector {
       agentForward,
       tryKeyboard: true,
       ...this.kexAlgorithms(),
-      ...standardConnectOptions(server.fp),
+      ...weakNetworkConnectOptions(server.fp),
       hostHash: 'sha256',
       // with hostHash set, ssh2 passes the fingerprint string and a verify callback
       hostVerifier: ((fingerprint: string, verify: (ok: boolean) => void) =>
@@ -243,12 +257,17 @@ export class SshConnector {
     auth: ConnectionAuth | null | undefined,
     passphrase: string | undefined,
     agentForward: boolean,
-  ): Promise<string | 'need-passphrase' | undefined> {
-    if (!this.deps.keyHelper || auth?.privateKey || agentForward) return undefined
+  ): Promise<string | 'need-passphrase' | 'gate-failed' | undefined> {
+    const gate = this.deps.gateSignatures?.() === true
+    if (auth?.privateKey || agentForward) return undefined
     if (server.authMode === 'password' || !server.key || !fs.existsSync(server.key)) return undefined
-    const helper = await this.deps.keyHelper.socketFor(server.key, passphrase, this.deps.gateSignatures?.() === true)
+    if (!this.deps.keyHelper) return gate ? 'gate-failed' : undefined
+    const helper = await this.deps.keyHelper.socketFor(server.key, passphrase, gate)
     if ('socket' in helper) return helper.socket
     if (helper.error === 'need-passphrase' || helper.error === 'bad-passphrase') return 'need-passphrase'
+    // With the biometric gate on, falling back to direct key handling would
+    // sign without Touch ID. Fail closed instead.
+    if (gate) return 'gate-failed'
     console.warn(`key-helper unavailable (${helper.error}); falling back to direct key handling`)
     return undefined
   }
@@ -300,22 +319,29 @@ export class SshConnector {
       hostKey.mismatch = true
       return false
     }
-    let prompt = this.hostKeyPrompts.get(server.id)
+    const promptKey = server.id + '\n' + fingerprint
+    let prompt = this.hostKeyPrompts.get(promptKey)
     if (!prompt) {
       prompt = this.deps.confirmHostKey(server, fingerprint).catch(() => false)
-      this.hostKeyPrompts.set(server.id, prompt)
-      void prompt.finally(() => this.hostKeyPrompts.delete(server.id))
+      this.hostKeyPrompts.set(promptKey, prompt)
+      void prompt.finally(() => this.hostKeyPrompts.delete(promptKey))
     }
     if (!(await prompt)) {
       hostKey.refused = true
       return false
     }
+    if (server.fp && server.fp !== fingerprint) {
+      hostKey.mismatch = true
+      return false
+    }
+    const previousFp = server.fp
     server.fp = fingerprint
     try {
       const extension = this.deps.extension()
       if (extension.owns(server.id)) extension.saveCredentials(server, { fp: fingerprint })
       else this.deps.persistServers()
     } catch {
+      server.fp = previousFp
       hostKey.mismatch = true
       return false
     }

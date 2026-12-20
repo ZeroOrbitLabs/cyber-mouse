@@ -163,8 +163,32 @@ function saveIdentity(file: string, identity: Identity): void {
     ),
   }
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  // exclusive: a second instance racing the first launch must not overwrite the identity
-  fs.writeFileSync(file, JSON.stringify(stored, null, 2), { mode: 0o600, flag: 'wx' })
+  // Temp + fsync + link: never partial, and a second instance racing the
+  // first launch must not overwrite the identity.
+  const temp = file + '.tmp-' + process.pid
+  fs.rmSync(temp, { force: true })
+  const fd = fs.openSync(temp, 'wx', 0o600)
+  try {
+    fs.writeFileSync(fd, JSON.stringify(stored, null, 2))
+    fs.fsyncSync(fd)
+  } finally {
+    fs.closeSync(fd)
+  }
+  try {
+    fs.linkSync(temp, file)
+    try {
+      const dirFd = fs.openSync(path.dirname(file), 'r')
+      try {
+        fs.fsyncSync(dirFd)
+      } finally {
+        fs.closeSync(dirFd)
+      }
+    } catch {
+      /* directory fsync unsupported here; the file itself is fsynced */
+    }
+  } finally {
+    fs.rmSync(temp, { force: true })
+  }
 }
 
 function loadIdentity(file: string): Identity {
@@ -176,10 +200,18 @@ function loadIdentity(file: string): Identity {
   if (isLegacySecret(stored.wrappedPrivate)) {
     try {
       const migrated = { ...stored, wrappedPrivate: encryptSecret(JSON.stringify(priv), 'keychain_unavailable') }
-      const temp = file + '.tmp'
-      fs.writeFileSync(temp, JSON.stringify(migrated, null, 2), { mode: 0o600 })
+      const temp = file + '.tmp-' + process.pid
+      fs.rmSync(temp, { force: true })
+      const fd = fs.openSync(temp, 'wx', 0o600)
+      try {
+        fs.writeFileSync(fd, JSON.stringify(migrated, null, 2))
+        fs.fsyncSync(fd)
+      } finally {
+        fs.closeSync(fd)
+      }
       fs.renameSync(temp, file)
     } catch {
+      fs.rmSync(file + '.tmp-' + process.pid, { force: true })
       /* the in-memory identity is correct; migration retries next launch */
     }
   }

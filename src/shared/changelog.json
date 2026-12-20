@@ -1,5 +1,16 @@
 [
   {
+    "version": "2.5.20",
+    "date": "2026-12-20",
+    "notes": [
+      "**Weak-network SSH stability:** sessions now tolerate 90 seconds of silence (keepalive every 15s, 6 unanswered) instead of 45, and known-host handshakes get 30 seconds instead of 15. Timing only — no protocol, cipher or auth setting is forced, so this cannot lock anyone out; a truly dead peer is simply detected later.",
+      "**Host-key prompt hardening:** a first-connect prompt is bound to the exact fingerprint shown; concurrent connections cannot trust a different key, and a failed save no longer leaves the key trusted in memory.",
+      "**Biometric gate fails closed:** if Touch ID gating is on and the key helper is unavailable, direct-key signing is refused instead of falling back to ungated key handling.",
+      "**Connection setup errors** now reject cleanly instead of hanging; missing key files no longer crash the bastion path; config identity writes are atomic with fsync.",
+      "Existing servers, keys and remembered passphrases are untouched."
+    ]
+  },
+  {
     "version": "2.5.19",
     "date": "2026-12-20",
     "notes": [
