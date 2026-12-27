@@ -18,7 +18,7 @@ const PROGRESS_EVERY = 150
 
 const clampLimit = (n: unknown): number => Math.max(1, Math.min(10, Math.round(Number(n)) || 1))
 
-export type Send = (channel: string, payload: unknown) => void
+export type Send = (channel: string, ...args: unknown[]) => void
 export type Runner = (job: Job, resuming: boolean) => Promise<unknown>
 /** asks the user what to do with a file that already exists */
 export type Ask = (job: Job, conflict: object) => Promise<ConflictAnswer>
@@ -70,6 +70,7 @@ export class Transfers {
   readonly items = new Map<string, Job>()
   ask: Ask | null = null
   private limit: number
+  private readonly t?: (key: string, vars?: Record<string, unknown>) => string
   private seq = 0
   private saving: NodeJS.Timeout | null = null
 
@@ -77,8 +78,9 @@ export class Transfers {
     private readonly send: Send,
     private readonly file: string | null,
     private readonly runner: Runner,
-    { limit = 2 }: { limit?: number } = {},
+    { limit = 2, t }: { limit?: number; t?: (key: string, vars?: Record<string, unknown>) => string } = {},
   ) {
+    this.t = t
     this.limit = clampLimit(limit)
     for (const job of restoreJobs(file)) this.items.set(job.id, { ...job, order: ++this.seq })
   }
@@ -96,7 +98,17 @@ export class Transfers {
     return viewOf(job)
   }
 
-  /** the progress of a job, at most every 150 ms unless forced */
+  /** a non-fatal problem, shown once per job and kept on its view */
+  warn(job: Job, target: string): void {
+    if (job.warning) return
+    job.warning = this.t
+      ? this.t('transfer.mode_not_preserved', { target })
+      : `Mode could not be preserved for ${target}`
+    this.send('toast', job.warning, true)
+    this.emit(job, true)
+  }
+
+  /** reports progress to the queue's callback and persists the job state */
   emit(job: Job, force = false): void {
     if (force || Date.now() - (job.sent || 0) > PROGRESS_EVERY) {
       job.sent = Date.now()

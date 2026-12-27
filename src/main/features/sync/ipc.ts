@@ -20,6 +20,8 @@ function createManager(ctx: AppContext, queue: TransferQueue, fileConnections: F
   return new SyncManager({
     file: path.join(userData, 'sync-pairs.json'),
     dir: path.join(userData, 'sync'),
+    codec: ctx.codec,
+    registry: ctx.config.registry,
     transfers: queue.transfers,
     side: async (ref: Parameters<FileConnections['resolve']>[0]) => {
       const files = await fileConnections.resolve(ref)
@@ -79,9 +81,10 @@ export function registerSync(ctx: AppContext, queue: TransferQueue, fileConnecti
       deleteRemote: false,
     }) as Promise<SyncComparison>
   })
-  handle('sync:apply', (token, rels, options) =>
-    manager.apply(String(token), Array.isArray(rels) ? rels.map(String) : [], { watch: !!options?.watch }),
-  )
+  handle('sync:apply', (token, rels, options) => {
+    if (!Array.isArray(rels) || rels.length > 100000) throw new Error('Invalid sync selection')
+    return manager.apply(String(token), rels.map(String), { watch: !!options?.watch })
+  })
   handle('sync:watch', (id, on) => (on ? manager.start(String(id)) : manager.stop(String(id), { keep: false })))
   return manager
 }

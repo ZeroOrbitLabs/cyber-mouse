@@ -4,6 +4,8 @@ import type { Duplex } from 'node:stream'
 
 /** more than a handshake can hold */
 const MAX_HANDSHAKE = 600
+export const SOCKS_HANDSHAKE_TIMEOUT_MS = 30000
+export const SOCKS_OPEN_TIMEOUT_MS = 30000
 const reply = (code: number): Buffer => Buffer.from([5, code, 0, 1, 0, 0, 0, 0, 0, 0])
 const OK = 0
 const REFUSED = 5
@@ -62,16 +64,32 @@ function request(buf: Buffer): More | Refusal | Request {
 }
 
 /** the client's connection is bridged with the target once it is open */
-function bridge(sock: Socket, open: Opener, { host, port, rest }: Request): void {
+function bridge(sock: Socket, open: Opener, { host, port, rest }: Request, openTimeoutMs: number): void {
   sock.pause()
+  let settled = false
+  const timer = setTimeout(() => {
+    if (settled) return
+    settled = true
+    if (!sock.destroyed) sock.end(reply(REFUSED))
+  }, openTimeoutMs)
+  timer.unref?.()
   open(host, port).then(
     ch => {
+      if (settled) {
+        ch.destroy()
+        return
+      }
+      settled = true
+      clearTimeout(timer)
       sock.write(reply(OK))
       if (rest.length) ch.write(rest)
       sock.pipe(ch).pipe(sock)
       sock.resume()
     },
     () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
       if (!sock.destroyed) sock.end(reply(REFUSED))
     },
   )
@@ -79,31 +97,48 @@ function bridge(sock: Socket, open: Opener, { host, port, rest }: Request): void
 
 export type Opener = (host: string, port: number) => Promise<Duplex>
 
-/** Reads the handshake from the socket, then calls open(host, port); data flows once it resolves. */
-export function socks5(sock: Socket, open: Opener): void {
+export interface Socks5Options {
+  handshakeTimeoutMs?: number
+  openTimeoutMs?: number
+}
+
+/** Reads the handshake from the socket, then calls open(host, port); data flows once it resolves.
+ * A client that never finishes the handshake is dropped; bytes pipelined after the request
+ * are target data however many arrived in the same chunk. */
+export function socks5(sock: Socket, open: Opener, options: Socks5Options = {}): void {
   let buf = Buffer.alloc(0)
   let greeted = false
+  const timer = setTimeout(() => sock.destroy(), options.handshakeTimeoutMs ?? SOCKS_HANDSHAKE_TIMEOUT_MS)
+  timer.unref?.()
   const stop = ({ refuse }: Refusal): void => {
+    clearTimeout(timer)
     sock.removeListener('data', onData)
     if (refuse) sock.end(refuse)
     else sock.destroy()
   }
   const onData = (chunk: Buffer): void => {
     buf = Buffer.concat([buf, chunk])
-    if (buf.length > MAX_HANDSHAKE) return stop({ refuse: null })
     if (!greeted) {
       const g = greeting(buf)
-      if (g === 'more') return
+      if (g === 'more') {
+        if (buf.length > MAX_HANDSHAKE) stop({ refuse: null })
+        return
+      }
       if ('refuse' in g) return stop(g)
       buf = buf.subarray(g.used)
       sock.write(Buffer.from([5, 0]))
       greeted = true
     }
     const r = request(buf)
-    if (r === 'more') return
+    if (r === 'more') {
+      if (buf.length > MAX_HANDSHAKE) stop({ refuse: null })
+      return
+    }
     if ('refuse' in r) return stop(r)
+    clearTimeout(timer)
     sock.removeListener('data', onData)
-    bridge(sock, open, r)
+    bridge(sock, open, r, options.openTimeoutMs ?? SOCKS_OPEN_TIMEOUT_MS)
   }
+  sock.once('close', () => clearTimeout(timer))
   sock.on('data', onData)
 }

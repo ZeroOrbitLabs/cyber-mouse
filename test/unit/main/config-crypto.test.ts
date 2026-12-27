@@ -64,16 +64,31 @@ it('config crypto: no keychain means no sealing, and sealed stores fail closed',
     const codec = createConfigCodec(dir)
     assert(codec)
     const source = () => codec
-    // legacy plaintext is read, then sealed on the next save
+    // legacy plaintext is read only in the one-time migration window, then sealed
     const serversDir = path.join(dir, 'servers')
+    const id = '11111111-1111-4111-8111-111111111111'
     fs.mkdirSync(serversDir)
-    fs.writeFileSync(path.join(serversDir, 'a.json'), JSON.stringify({ id: 'a', host: 'h.example', order: 0 }))
+    fs.writeFileSync(path.join(serversDir, id + '.json'), JSON.stringify({ id, host: 'h.example', order: 0 }))
+    const migrating = new ItemFolder<{ id: string; host: string; order?: number }>(() => serversDir, source, {
+      allowPlaintext: () => true,
+    })
+    assert.equal(migrating.load()[0]?.host, 'h.example')
+    assert.equal(migrating.plaintextSeen, true)
+    migrating.save(migrating.load())
+    const onDisk = fs.readFileSync(path.join(serversDir, id + '.json'), 'utf8')
+    assert(isSealed(onDisk) && !onDisk.includes('h.example'))
+    // after migration, plaintext injection into the folder is refused
     const folder = new ItemFolder<{ id: string; host: string; order?: number }>(() => serversDir, source)
     assert.equal(folder.load()[0]?.host, 'h.example')
-    folder.save(folder.load())
-    const onDisk = fs.readFileSync(path.join(serversDir, 'a.json'), 'utf8')
-    assert(isSealed(onDisk) && !onDisk.includes('h.example'))
-    assert.equal(folder.load()[0]?.host, 'h.example')
+    const evilId = '22222222-2222-4222-8222-222222222222'
+    fs.writeFileSync(
+      path.join(serversDir, evilId + '.json'),
+      JSON.stringify({ id: evilId, host: 'evil.example', fp: 'attacker' }),
+    )
+    assert.throws(() => folder.load(), /Refusing plaintext/)
+    fs.rmSync(path.join(serversDir, evilId + '.json'))
+    // a traversal id can never redirect a write outside the folder
+    assert.throws(() => folder.save([{ id: '../secret-identity', host: 'x' }]), /not a UUID/)
     // a sealed item with no identity errors instead of being skipped (and deleted on save)
     const blind = new ItemFolder<{ id: string }>(
       () => serversDir,

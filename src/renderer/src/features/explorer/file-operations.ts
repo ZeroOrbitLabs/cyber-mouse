@@ -158,7 +158,8 @@ export async function extractArchive(pane: Pane, file: FileEntry, toFolder: bool
   )
     return
   await withProgress(pane, t('t.extracting', { name }), t('t.extracted', { name }), id =>
-    api.invoke('sftp:extract', id, fullPath(pane, file), toFolder),
+    // extract-here was just confirmed with its overwrite warning; extract-to-folder never overwrites
+    api.invoke('sftp:extract', id, fullPath(pane, file), toFolder, !toFolder),
   )
 }
 
@@ -230,11 +231,9 @@ export async function deleteFiles(pane: Pane, entries: FileEntry[]): Promise<voi
       ? t('dlg.confirm_del_one', { name: first.name })
       : t('dlg.confirm_del_many', { n: entries.length })
   if (!(await confirmChoice(t('ctx.delete'), message, t('ctx.delete'), t('btn.cancel')))) return
-  await runOnPane(pane, id =>
-    api.invoke(
-      'sftp:rm',
-      id,
-      entries.map(entry => fullPath(pane, entry)),
-    ),
-  )
+  const paths = entries.map(entry => fullPath(pane, entry))
+  await runOnPane(pane, async id => {
+    // sftp:rm caps one call at 1000 paths
+    for (let i = 0; i < paths.length; i += 1000) await api.invoke('sftp:rm', id, paths.slice(i, i + 1000))
+  })
 }

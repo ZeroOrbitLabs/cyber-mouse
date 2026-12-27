@@ -16,8 +16,6 @@ import type {
   SelectionInfo,
 } from '../files/types'
 import type {
-  ActionRun,
-  ActionVars,
   AuthorizedKey,
   CertificateScan,
   CertificateScanOptions,
@@ -69,19 +67,9 @@ import type {
   SyncPairDraft,
   SyncPairView,
   TransferOptions,
-  TransferView,
 } from '../transfers/types'
 import type { ObservedSnapshot, ProcessIdentity } from '../processes/processes'
-import type {
-  BastionChallenge,
-  ImportPreview,
-  ImportResult,
-  ImportSource,
-  Payload,
-  TunnelDraft,
-  TunnelList,
-  TunnelStatus,
-} from '../workspace/types'
+import type { Payload, TunnelDraft, TunnelList, TunnelStatus } from '../workspace/types'
 
 export type ConfigCatalog = { groups: Group[]; servers: PublicServer[]; actions: QuickAction[]; paths: SavedPath[] }
 
@@ -89,10 +77,8 @@ export type ConfigCatalog = { groups: Group[]; servers: PublicServer[]; actions:
 export interface InvokeContract {
   // application
   'app:version': () => string
-  'app:downloads': () => string
   'apps:list': () => ExternalApp[]
   'apps:pick': () => string | undefined
-  'link:open': (url: string) => void
   // settings and session
   'settings:get': () => Settings
   'settings:set': (patch: SettingsPatch) => Settings
@@ -113,24 +99,14 @@ export interface InvokeContract {
   'paths:list': () => SavedPath[]
   'paths:save': (draft: AssetDraft & { path?: string; serverId?: string }) => SavedPath[]
   'paths:delete': (id: string) => SavedPath[]
-  /** a shared action is sent by id with the script reviewed: the main process checks it did not change */
-  'action:run': (
-    connId: string,
-    script: string | { id: string; expectedScript: string },
-    vars?: ActionVars,
-  ) => ActionRun
-  // configuration bundles and imports
+  // encrypted backup and app lock
   /** age-encrypted full backup (secrets included), device-owner gated on macOS */
   'backup:export-encrypted': (passphrase: string) => { path: string; count: number } | null
   'backup:import-encrypted': (
     passphrase: string,
   ) => (ConfigCatalog & { added: Record<string, number>; skipped: number }) | null
-  'security:biometric-available': () => boolean
   'security:storage-status': () => { keychain: boolean; customFolder: boolean }
   'security:unlock': () => boolean
-  'import:sources': () => ImportSource[]
-  'import:preview': (id: string, options?: Payload) => ImportPreview
-  'import:apply': (token: string, indices: number[]) => ImportResult
   // connections and files
   'files:open': (serverId: string) => OpenedConnection
   'files:openLocal': () => OpenedConnection
@@ -140,17 +116,14 @@ export interface InvokeContract {
   'sftp:touch': (connId: string, path: string) => void
   'sftp:rename': (connId: string, from: string, to: string) => void
   'sftp:rm': (connId: string, paths: string[]) => void
-  'sftp:chmod': (connId: string, path: string, mode: string) => void
   'sftp:ownership': (connId: string, path: string) => Ownership
   'sftp:attributes': (connId: string, path: string, attributes: FileAttributes) => void
   'sftp:download': (connId: string, paths: string[], options?: TransferOptions) => string | null
   'sftp:upload': (connId: string, locals: string[], dir: string, options?: TransferOptions) => boolean
   'sftp:edit': (connId: string, remote: string, appPath?: string) => void
-  'sftp:extract': (connId: string, file: string, toFolder: boolean) => void
+  'sftp:extract': (connId: string, file: string, toFolder: boolean, overwrite?: boolean) => void
   'sftp:compress': (connId: string, dir: string, names: string[], format: ArchiveFormat, out: string) => void
-  'files:kind': (connId: string, path: string) => 'dir' | 'file' | null
   'files:reveal': (path: string) => void
-  'files:fetch': (connId: string, paths: string[]) => string[]
   'files:pick': (kind?: 'dir' | 'file' | 'any') => string[]
   'files:paste': (from: string, paths: string[], to: string, dir: string, mode: PasteMode) => PasteResult
   'files:info': (connId: string, paths: string[]) => SelectionInfo
@@ -175,9 +148,6 @@ export interface InvokeContract {
   'termlog:pick-folder': () => string | null
   'termlog:file': (id: string) => string | null
   'termlog:start': (id: string) => string
-  'termlog:read': (file: string, from: number) => { text: string; size: number; reset: boolean }
-  'termlog:watch': (file: string) => void
-  'termlog:unwatch': (file: string) => void
   // server operations
   'health:check': (connId: string) => HealthReport
   'svc:list': (connId: string) => ServiceUnit[]
@@ -231,9 +201,8 @@ export interface InvokeContract {
   'tunnels:delete': (id: string) => TunnelList
   'tunnels:start': (id: string) => TunnelStatus
   'tunnels:stop': (id: string) => TunnelStatus[]
-  // account, teams, vaults, bastions, invitations (workspace extension)
+  // direct SSH+SFTP test connection and host-key trust
   'bastions:test': (draft: Payload, attemptId: string) => Payload
-  'bastions:respond': (id: string, value: unknown) => void
   'bastions:cancel': (id: string) => void
   'bastions:cancel-server': (serverId: string) => void
   'bastions:forget-trust': (id: string, confirmation: unknown) => Payload
@@ -255,18 +224,12 @@ export interface EventContract {
   'app:shortcuts': () => void
   'conn:closed': (connId: string) => void
   'term:data': (id: string, data: string) => void
-  'termlog:changed': (file: string) => void
   'sftp:changed': (connId: string, dir: string, name: string) => void
-  'transfer:update': (job: TransferView) => void
   'transfer:conflict': (question: ConflictQuestion) => void
   'sync:update': (pairs: SyncPairView[]) => void
   'log:data': (streamId: string, lines: LogLine[]) => void
   'log:end': (streamId: string, code: number | null) => void
-  'servers:changed': (servers: PublicServer[]) => void
-  'shared:changed': (assets: Payload) => void
   'tunnels:state': (state: TunnelStatus) => void
-  'bastions:challenge': (challenge: BastionChallenge) => void
-  'bastions:challenge-closed': (challenge: { id: string }) => void
   'bastions:progress': (progress: Payload) => void
 }
 

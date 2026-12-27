@@ -11,6 +11,8 @@ import {
   fileType,
   lstat,
   mapBounded,
+  MAX_TREE_DEPTH,
+  MAX_TREE_ENTRIES,
   readdir,
   safeChildPath,
   SFTP_META_PARALLEL,
@@ -50,7 +52,11 @@ class SizeWalk {
   /** Folders are walked a level at a time, readdir pipelined across the level instead of one folder at a time. */
   async walk(folders: string[]): Promise<void> {
     let level = folders
-    while (level.length && !this.info.partial) {
+    for (let depth = 0; level.length && !this.info.partial; depth++) {
+      if (depth > MAX_TREE_DEPTH) {
+        this.info.partial = true
+        break
+      }
       const next: string[] = []
       await mapBounded(level, SFTP_META_PARALLEL, dir => this.readLevel(dir, next))
       level = next
@@ -71,7 +77,9 @@ class SizeWalk {
   private async readLevel(dir: string, next: string[]): Promise<void> {
     if (this.exhausted()) return
     try {
-      for (const entry of await readdir(this.files, dir)) {
+      const entries = await readdir(this.files, dir)
+      if (entries.length > MAX_TREE_ENTRIES) this.info.partial = true
+      for (const entry of entries.slice(0, MAX_TREE_ENTRIES)) {
         const child = safeChildPath(dir, entry.filename)
         if (!child) {
           this.info.partial = true
@@ -115,20 +123,32 @@ export async function chmodTree(files: FileAccess, root: string, { mode, scope, 
   // a mode granting the owner read+execute is applied before listing, so an unreadable folder can be
   // repaired; any other mode is applied after the children, so it cannot lock the walk out of them
   const repairFirst = ((parseInt(mode, 8) >> 6) & 0o5) === 0o5
-  const walk = async (dir: string): Promise<void> => {
+  const budget = { left: MAX_TREE_ENTRIES }
+  const walk = async (dir: string, depth: number): Promise<void> => {
+    if (depth > MAX_TREE_DEPTH) throw new Error('Folder nesting too deep: ' + dir)
+    // never chmod through a link: the root or a folder swapped for a link
+    // mid-walk would re-mode the target tree instead
+    if (typeof files.lstat === 'function') {
+      const st = await pool.run(() => lstat(files, dir))
+      if (fileType(st.mode) === S_IFLNK || st.isSymbolicLink?.())
+        throw new Error('Refusing to change permissions through a symbolic link: ' + dir)
+    }
     if (repairFirst) await apply(dir, true)
-    const children = (await pool.run(() => readdir(files, dir))).map(entry => {
+    const entries = await pool.run(() => readdir(files, dir))
+    budget.left -= entries.length
+    if (budget.left < 0) throw new Error('Too many entries: ' + dir)
+    const children = entries.map(entry => {
       const child = safeChildPath(dir, entry.filename)
       if (!child) throw new Error('unsafe entry name in folder listing')
       return { path: child, type: fileType(entry.attrs.mode) }
     })
     await mapBounded(children, SFTP_META_PARALLEL, async child => {
-      if (child.type === S_IFDIR) await walk(child.path)
+      if (child.type === S_IFDIR) await walk(child.path, depth + 1)
       else if (child.type !== S_IFLNK) await apply(child.path, false)
     })
     if (!repairFirst) await apply(dir, true)
   }
-  await walk(root)
+  await walk(root, 0)
 }
 
 const FIND_TYPES: Record<ChmodScope, string> = { files: '-type f', dirs: '-type d', all: '! -type l' }

@@ -1,22 +1,31 @@
-// Exporting part of the configuration and merging an imported one: the actions and saved paths of a server follow
-// it (by its ID in the bundle, or by its host, port and user here); what already exists is not added twice.
+// Merging an imported encrypted backup into the configuration: the actions
+// and saved paths of a server follow it (by its ID in the bundle, or by its
+// host, port and user here); what already exists is not added twice.
+// (The plain ZIP import/export was removed by the owner and must not return;
+// the age-encrypted backup is the only transfer format.)
 import crypto from 'node:crypto'
 import { isRemovedType, storageFields } from '../../../shared/servers/server-type'
 import { serverOptions } from '../servers/server-options'
-import {
-  asBundle,
-  emptyBundle,
-  pick,
-  REF,
-  TYPES,
-  type Bundle,
-  type ConfigKind,
-  type Item,
-  type Lists,
-} from './config-bundle'
 
-export { readBundle, TYPES, writeBundle } from './config-bundle'
-export type { Bundle, ConfigKind, Item, Lists } from './config-bundle'
+export const TYPES = ['groups', 'servers', 'actions', 'paths'] as const
+export type ConfigKind = (typeof TYPES)[number]
+
+/** an item as read from a backup: not checked yet */
+export type Item = Record<string, unknown>
+export type Bundle = Record<ConfigKind, Item[]>
+/** the configuration as the application holds it (typed servers, groups…): read here as loose items */
+export type Lists = { readonly [K in ConfigKind]: readonly object[] }
+
+export const asBundle = (lists: Lists): Bundle => lists as unknown as Bundle
+
+/** the fields that identify a server across installations */
+export const REF = ['host', 'port', 'user', 'type', 'bucket']
+
+/** the fields of an object that are set */
+export const pick = (value: Item, fields: string[]): Item =>
+  Object.fromEntries(fields.filter(key => value[key] !== undefined).map(key => [key, value[key]]))
+
+export const emptyBundle = (): Bundle => ({ groups: [], servers: [], actions: [], paths: [] })
 
 /** the ids checked in the export dialog, by kind */
 export type Selection = Partial<Record<ConfigKind, string[]>>

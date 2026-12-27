@@ -83,7 +83,7 @@ export async function movedChanges(side: ScanSide, pair: SyncPair, dirty: Set<st
   for (const rel of sync.parents(sent, known.snapshot, local)) {
     if (items.some(i => i.rel === rel)) continue
     const st = await side.info(sync.localPath(pair.local, rel))
-    if (st?.isDirectory) items.push({ rel, kind: 'add', dir: true, local: { dir: true }, checked: true })
+    if (st?.isDirectory) items.push({ rel, kind: 'add', dir: true, local: { dir: true, mode: st.mode }, checked: true })
   }
   return { items, scanned: {} }
 }

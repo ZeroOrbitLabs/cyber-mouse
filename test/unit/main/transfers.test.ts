@@ -43,9 +43,12 @@ it('transfers, cancellation, remote paths and authorized keys', async () => {
               names?.map(filename => ({ filename })),
             ),
           ),
-        mkdir: (p, cb) => fs.mkdir(p, cb),
-        createReadStream: p => fs.createReadStream(p),
-        createWriteStream: p => fs.createWriteStream(p),
+        mkdir: (p, attrs, cb) =>
+          fs.mkdir(p, typeof attrs === 'object' ? attrs : {}, typeof attrs === 'function' ? attrs : cb),
+        chmod: (p, mode, cb) => fs.chmod(p, mode, cb),
+        lstat: (p, cb) => fs.lstat(p, cb),
+        createReadStream: (p, options) => fs.createReadStream(p, options),
+        createWriteStream: (p, options) => fs.createWriteStream(p, options),
       }
       engine = new TransferEngine(manager, ref => (ref.disk ? null : s))
       const up = (name, source, target) =>
@@ -86,7 +89,10 @@ it('transfers, cancellation, remote paths and authorized keys', async () => {
       assert.equal(await cancelling.run('c', 'upload', 'slow', {}), false)
       assert.equal(cancelling.list().at(-1).state, 'cancelled')
       fs.symlinkSync(local, path.join(local, 'cycle'), process.platform === 'win32' ? 'junction' : 'dir')
-      await assert.rejects(up('cycle', local, path.join(remote, 'cycle')), /symlink cycle/)
+      // a link inside a transferred folder is skipped, never followed into its target
+      assert.equal(await up('cycle', local, path.join(remote, 'cycle')), true)
+      assert.equal(fs.existsSync(path.join(remote, 'cycle', 'cycle')), false)
+      assert.equal(manager.list().at(-1).skipped, 1)
       const nav = {
         realpath: (p, cb) => cb(null, p === '.' ? '/home/test' : p),
         stat: (p, cb) => cb(null, { isDirectory: () => !p.endsWith('authorized_keys') }),

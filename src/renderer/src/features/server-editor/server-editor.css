@@ -63,8 +63,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 13px;
 }
-.bastion-page label,
-.bastion-challenge label {
+.bastion-page label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -72,8 +71,7 @@
   color: var(--dim);
 }
 .bastion-page input,
-.bastion-page select,
-.bastion-challenge input {
+.bastion-page select {
   width: 100%;
   padding: 9px;
   border: 1px solid var(--line);
@@ -134,12 +132,6 @@
   border: 1px solid var(--line);
   border-radius: 7px;
   overflow-wrap: anywhere;
-}
-.bastion-challenge label {
-  margin-top: 13px;
-}
-.bastion-challenge-dialog {
-  max-width: 560px !important;
 }
 .bastion-progress {
   color: var(--accent) !important;

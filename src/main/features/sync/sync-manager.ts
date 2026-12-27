@@ -6,7 +6,7 @@ import crypto from 'node:crypto'
 import path from 'node:path'
 import type { EndpointRef } from '../files/file-connections'
 import type { JobMeta } from '../transfers/transfer-job'
-import { cleanPair, SyncStore, type PairInput, type SyncPair } from './pair-store'
+import { cleanPair, SyncStore, type PairInput, type SyncPair, type SyncStoreDeps } from './pair-store'
 import * as sync from './sync'
 import type { Compared, Exclude, Scan, ScanSide, SyncPlanItem } from './sync'
 import {
@@ -28,7 +28,7 @@ const MAX_WAIT = 3000
 const RETRY = 30000
 const COMPARISON_KEPT = 30 * 60000
 
-export interface SyncDeps {
+export interface SyncDeps extends SyncStoreDeps {
   /** saved pairs (JSON) */
   file: string
   /** snapshots, one file per pair */
@@ -58,7 +58,13 @@ interface Comparison extends Compared {
 }
 
 const normalRemote = (remote: unknown): string => '/' + String(remote || '/').replace(/^\/+|\/+$/g, '')
-const folderAdd = (rel: string): SyncChange => ({ rel, kind: 'add', dir: true, local: { dir: true }, checked: true })
+const folderAdd = (rel: string, mode?: number): SyncChange => ({
+  rel,
+  kind: 'add',
+  dir: true,
+  local: { dir: true, mode },
+  checked: true,
+})
 /** a pair that changes folders forgets its last synchronization */
 const movedPair = (old: SyncPair, pair: SyncPair): boolean =>
   old.local !== pair.local || old.remote !== pair.remote || old.serverId !== pair.serverId
@@ -70,17 +76,27 @@ export class SyncManager {
   readonly live = new Map<string, Live>()
   /** token -> a comparison waiting for the user's choice */
   readonly compares = new Map<string, Comparison>()
-  private readonly d: Required<SyncDeps>
+  private readonly d: Required<Omit<SyncDeps, 'codec' | 'registry'>> & SyncStoreDeps
+
+  /** the pairs file could not be read: it is preserved and saving is refused */
+  loadError: Error | null = null
 
   constructor(deps: SyncDeps) {
     const defaults = { watch: defaultWatch, access: () => () => {}, notify: () => {}, send: () => {} }
     this.d = { ...defaults, t: (k: string) => k, ...deps }
-    this.store = new SyncStore(deps.file, deps.dir)
-    this.pairs = this.store.load()
+    this.store = new SyncStore(deps.file, deps.dir, deps)
+    try {
+      this.pairs = this.store.load()
+    } catch (error) {
+      this.pairs = []
+      this.loadError = error as Error
+      console.error('Cannot read sync pairs:', error)
+    }
   }
 
   // ---- saved pairs ----
   private persist(): void {
+    if (this.loadError) throw this.loadError
     this.store.persist(this.pairs)
   }
 
@@ -120,9 +136,14 @@ export class SyncManager {
       this.store.forget(id)
       delete pair.lastSync
     }
-    if (old) this.pairs[this.pairs.indexOf(old)] = pair
-    else this.pairs.push(pair)
-    this.persist()
+    const before = this.pairs
+    this.pairs = old ? before.map(p => (p === old ? pair : p)) : [...before, pair]
+    try {
+      this.persist()
+    } catch (error) {
+      this.pairs = before
+      throw error
+    }
     if (!pair.watch) this.stop(id)
     this.changed()
     return this.view(pair)
@@ -130,9 +151,32 @@ export class SyncManager {
 
   remove(id: string): void {
     this.stop(id)
+    const before = this.pairs
     this.pairs = this.pairs.filter(p => p.id !== id)
+    try {
+      this.persist()
+    } catch (error) {
+      this.pairs = before
+      throw error
+    }
     this.store.forget(id)
-    this.persist()
+    this.changed()
+  }
+
+  /** Removes every pair of a deleted server, with their snapshots. */
+  removeServer(serverId: string): void {
+    const mine = this.pairs.filter(p => p.serverId === serverId)
+    if (!mine.length) return
+    for (const pair of mine) if (pair.id) this.stop(pair.id)
+    const before = this.pairs
+    this.pairs = this.pairs.filter(p => p.serverId !== serverId)
+    try {
+      this.persist()
+    } catch (error) {
+      this.pairs = before
+      throw error
+    }
+    for (const pair of mine) if (pair.id) this.store.forget(pair.id)
     this.changed()
   }
 
@@ -181,7 +225,7 @@ export class SyncManager {
     const extra = sync.parents(sent, {}, c.local).filter(r => c.remote.get(r)?.dir !== true && !chosen.has(r))
     // and the pair's own folder, the first time
     if (!c.remote.size && sent.length) extra.unshift('')
-    const result = await this.run(pair, [...extra.map(folderAdd), ...items], c)
+    const result = await this.run(pair, [...extra.map(rel => folderAdd(rel, c.local.get(rel)?.mode)), ...items], c)
     if (pair.id && result.ok) this.applied(pair, watch)
     return result
   }
@@ -201,6 +245,7 @@ export class SyncManager {
    * quiet: no message when it fails (watching retries on its own and already shows the error)
    */
   async run(pair: SyncPair, items: SyncChange[], scanned: Compared = {}, { quiet = false } = {}): Promise<SyncResult> {
+    if (pair.id) this.store.snapshot(pair.id) // a corrupt snapshot stops the run before anything moves
     const live = pair.id ? this.state(pair.id) : null
     const plan = sync.plan(items, pair.local, pair.remote)
     if (!plan.length) {
@@ -241,10 +286,15 @@ export class SyncManager {
 
   private remember(pair: SyncPair, scanned: Compared, plan: SyncPlanItem[]): void {
     if (!pair.id) return
-    const done = plan.filter(i => i.done)
-    this.store.saveSnapshot(pair.id, sync.nextSnapshot(this.store.snapshot(pair.id), scanned, done))
-    pair.lastSync = Date.now()
-    this.persist()
+    try {
+      const done = plan.filter(i => i.done)
+      this.store.saveSnapshot(pair.id, sync.nextSnapshot(this.store.snapshot(pair.id), scanned, done))
+      pair.lastSync = Date.now()
+      this.persist()
+    } catch (error) {
+      this.d.notify(this.d.t('sync.failed', { name: path.basename(pair.local), error: messageOf(error) }), true)
+      console.error('Sync snapshot could not be saved:', error)
+    }
   }
 
   // ---- watching ----

@@ -10,11 +10,14 @@
 // The legacy per-entry format is read once and migrated to v2.
 import fs from 'node:fs'
 import path from 'node:path'
-import { decryptOrEmpty, encryptSecret, isLegacySecret, keychainAvailable } from '../../core/secrets'
+import { writeFileAtomicSync } from '../../core/atomic-file'
+import { decryptOrEmpty, encryptSecret, isLegacySecret, keychainAvailable, secretContext } from '../../core/secrets'
 
 export interface PassphraseStore {
   /** every stored passphrase, decrypted, by key id (key file path or 'cloud:<server id>') */
   load(): Map<string, string>
+  /** like load, but throws when a stored blob exists and cannot be read */
+  loadStrict(): Map<string, string>
   save(keyId: string, passphrase: string): void
   forget(keyId: string): void
   forgetAll(): void
@@ -59,20 +62,7 @@ function fsyncDirectory(dir: string): void {
 }
 
 function writeAtomic(target: string, contents: string): void {
-  const dir = path.dirname(target)
-  fs.mkdirSync(dir, { recursive: true })
-  const temp = target + '.tmp'
-  fs.rmSync(temp, { force: true })
-  const fd = fs.openSync(temp, 'w', 0o600)
-  try {
-    fs.writeFileSync(fd, contents)
-    fs.fsyncSync(fd)
-  } finally {
-    fs.closeSync(fd)
-  }
-  fs.renameSync(temp, target)
-  fs.chmodSync(target, 0o600)
-  fsyncDirectory(dir)
+  writeFileAtomicSync(target, contents)
 }
 
 function loadV2(raw: Record<string, unknown>): LoadedStore | null {
@@ -84,7 +74,7 @@ function loadV2(raw: Record<string, unknown>): LoadedStore | null {
     }
   if (typeof raw.blob !== 'string') return null
   try {
-    const values = parseValues(JSON.parse(decryptOrEmpty(raw.blob)))
+    const values = parseValues(JSON.parse(decryptOrEmpty(raw.blob, secretContext.keyPassphrases)))
     if (!values) return null
     const generation =
       Number.isInteger(raw.generation) && (raw.generation as number) > 0 ? (raw.generation as number) : 0
@@ -110,7 +100,11 @@ function loadLegacy(raw: Record<string, unknown>): LoadedStore | null {
 export function createPassphraseStore(file: string): PassphraseStore {
   const backupFile = file + '.bak'
   const write = (values: Map<string, string>, generation = 1): void => {
-    const blob = encryptSecret(JSON.stringify(Object.fromEntries(values)), 'keychain_unavailable')
+    const blob = encryptSecret(
+      JSON.stringify(Object.fromEntries(values)),
+      'keychain_unavailable',
+      secretContext.keyPassphrases,
+    )
     const contents = JSON.stringify({ v: 2, generation, blob }, null, 2)
     writeAtomic(file, contents)
     // Second encrypted copy: torn/corrupt primary recovers without re-entry.
@@ -148,7 +142,12 @@ export function createPassphraseStore(file: string): PassphraseStore {
       }
       return { values: new Map(), generation: primary.generation }
     }
-    const backup = loadFile(backupFile, false)
+    return chooseLoaded(primary, loadFile(backupFile, false))
+  }
+  const chooseLoaded = (
+    primary: LoadedStore | null | undefined,
+    backup: LoadedStore | null | undefined,
+  ): LoadedStore | null => {
     if (!primary && !backup)
       return primary === undefined && backup === undefined ? { values: new Map(), generation: 0 } : null
     // Highest generation wins: a crash between writes can neither lose the
@@ -165,6 +164,11 @@ export function createPassphraseStore(file: string): PassphraseStore {
   }
   return {
     load: () => loadOrNull()?.values ?? new Map(),
+    loadStrict() {
+      const loaded = loadOrNull()
+      if (!loaded) throw new Error('passphrase_store_unreadable')
+      return loaded.values
+    },
     save(keyId, passphrase) {
       const loaded = loadOrNull()
       if (!loaded) throw new Error('passphrase_store_unreadable')
@@ -200,11 +204,12 @@ export function createPassphraseStore(file: string): PassphraseStore {
           /* unlink below is the last resort */
         }
       }
+      const failures: string[] = []
       for (const target of [backupFile, backupFile + '.tmp', file, file + '.tmp']) {
         try {
           fs.rmSync(target, { force: true })
-        } catch {
-          /* empty-store/tombstone already guarantees forget semantics */
+        } catch (error) {
+          failures.push(`${target}: ${(error as Error).message}`)
         }
       }
       try {
@@ -212,6 +217,9 @@ export function createPassphraseStore(file: string): PassphraseStore {
       } catch {
         /* tombstone still wins on every later load */
       }
+      // The tombstone/empty store already guarantees forgotten passphrases
+      // cannot resurrect, but a surviving file must be reported, not hidden.
+      if (failures.length) throw new Error('forget_incomplete: ' + failures.join('; '))
     },
   }
 }

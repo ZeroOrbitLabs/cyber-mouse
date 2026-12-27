@@ -76,13 +76,12 @@ export function registerTerminal(): void {
     if (!session || !isShell(session.server)) return false
     toggleServerTerminal(session)
   })
-  if (!__MAS__)
-    addSidebarTool({
-      icon: 'terminal',
-      title: 'lterm.open',
-      shown: () => localTerminalAvailable.value,
-      run: openLocalTerminal,
-    })
+  addSidebarTool({
+    icon: 'terminal',
+    title: 'lterm.open',
+    shown: () => localTerminalAvailable.value,
+    run: openLocalTerminal,
+  })
   // a terminal follows the theme (read from the page once it is applied)
   watch(
     () => useSettings().settings.theme,

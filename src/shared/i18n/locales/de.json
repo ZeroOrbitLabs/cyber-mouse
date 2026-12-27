@@ -1617,6 +1617,13 @@
   "hostkey.detail": "Erste Verbindung zu {host}.\n\nHost-Key-Fingerprint:\n{fingerprint}\n\nVergleichen Sie ihn mit dem Ihres Anbieters. Nur bei Übereinstimmung vertrauen.",
   "hostkey.trust": "Vertrauen und verbinden",
   "hostkey.refused": "Verbindung abgebrochen: Der Host-Key wurde nicht akzeptiert.",
+  "hostkey.pins_unreadable": "Warnung: Die gespeicherten Host-Key-Fingerprints auf diesem Rechner konnten nicht gelesen werden; diese Abfrage beweist daher nicht, dass der Schlüssel unverändert ist. Prüfen Sie den Fingerprint unabhängig, bevor Sie ihm vertrauen.",
+  "hostkey.pin_reset": "Vertrauenswürdigen Fingerprint zurücksetzen",
+  "hostkey.pin_reset_title": "Vertrauenswürdigen Host-Key für {server} zurücksetzen?",
+  "hostkey.pin_reset_detail": "Die Adresse änderte sich von {from} zu {to}. Der vertrauenswürdige Fingerprint der alten Adresse wird vergessen, und die nächste Verbindung verlangt die Prüfung des neuen Servers. Abbrechen, um Adresse und Vertrauen zu behalten.",
+  "hostkey.forget": "Vertrauenswürdigen Fingerprint vergessen",
+  "hostkey.forget_title": "Vertrauenswürdigen Host-Key für {server} vergessen?",
+  "hostkey.forget_detail": "Der vertrauenswürdige Fingerprint für {host} wird entfernt. Die nächste Verbindung verlangt eine erneute Prüfung. Tun Sie dies nur, wenn Sie die Serveridentität unabhängig geprüft haben.",
   "backup.generate": "Generate",
   "backup.copy": "Copy passphrase",
   "backup.copied": "Passphrase copied. Save it somewhere safe.",
@@ -1636,5 +1643,7 @@
   "keys.passphrase_not_remembered": "Passphrase für diese Sitzung akzeptiert, konnte aber nicht dauerhaft gespeichert werden. Sie wird nach dem Neustart erneut abgefragt.",
   "settings.strict_pq_kex": "Strict post-quantum key exchange",
   "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
-  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256.",
+  "drag.links_skipped": "{count} symbolic link(s) were not dragged.",
+  "transfer.mode_not_preserved": "Mode could not be preserved for {target}"
 }

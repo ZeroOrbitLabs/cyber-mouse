@@ -9,6 +9,8 @@ export interface Entry {
   /** ms */
   mtime?: number
   mode?: number
+  /** a symbolic link (lstat/list): never followed by tree walks */
+  link?: boolean
   user?: string
   group?: string
 }
@@ -19,8 +21,10 @@ export interface Backend {
   /** checks the connection and the credentials */
   ping(): Promise<void>
   stat(p: string): Promise<Stat>
+  /** like stat, but a symbolic link is reported as a link, not its target */
+  lstat?(p: string): Promise<Stat>
   list(p: string): Promise<Entry[]>
-  mkdir(p: string): Promise<unknown>
+  mkdir(p: string, mode?: number): Promise<unknown>
   remove(p: string, dir?: boolean): Promise<unknown>
   move(a: string, b: string): Promise<unknown>
   put(p: string, body: Buffer | string): Promise<unknown>
@@ -28,7 +32,7 @@ export interface Backend {
   /** start: byte offset (resume) */
   get(p: string, start?: number): Promise<Readable>
   /** uploads as the data arrives (no staging file); offset > 0 continues a partial file */
-  putStream?(p: string, stream: Readable, offset?: number): Promise<unknown>
+  putStream?(p: string, stream: Readable, offset?: number, mode?: number): Promise<unknown>
   /** an interrupted upload can continue in the middle of the file */
   resumableWrite?: boolean
   chmod?(p: string, mode: number): Promise<unknown>

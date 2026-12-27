@@ -12,12 +12,7 @@ export interface SettingsPage {
   editsDraft?: boolean
 }
 
-const ORDER = [
-  'general',
-  'servers',
-  'explorer',
-  'terminal',
-]
+const ORDER = ['general', 'servers', 'explorer', 'terminal']
 
 export const settingsPages = shallowReactive<SettingsPage[]>([
   { name: 'general', icon: 'cog', label: 'settings.tab.general' },

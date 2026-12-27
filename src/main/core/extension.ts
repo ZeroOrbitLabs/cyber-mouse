@@ -26,6 +26,8 @@ export interface ConnectionAuth {
 
 export interface ConnectOptions {
   ticket?: unknown
+  /** called with the raw client as soon as it exists, so callers can abort a handshake */
+  onClient?: (client: { destroy?: () => void; end: () => void }) => void
 }
 
 export interface WorkspaceExtension {
@@ -50,10 +52,6 @@ export interface WorkspaceExtension {
   finishAssetMove(draft: AssetDraft): Promise<void>
   updateGroup(id: string, patch: GroupPatch): boolean
   deleteAsset(kind: AssetKind, id: string): Promise<boolean>
-  prepareExport?(data: unknown): unknown
-  bundleOptions?(data: unknown): unknown
-  readBundleOptions?(): unknown
-  finalizeImport?: unknown
   beginConnection?(serverId: string): unknown
   endConnection?(ticket: unknown): void
   resolveAction(script: Record<string, unknown>, server: StoredServer | undefined): Promise<string>

@@ -1,5 +1,16 @@
 [
   {
+    "version": "2.5.21",
+    "date": "2026-12-27",
+    "notes": [
+      "**Age backup and Test connection restored:** the encrypted age backup export/import and the direct SSH+SFTP connection test work again, with validated guards; ZIP import/export and importing from other clients are fully removed.",
+      "**Configuration durability:** atomic writes, corrupt files preserved/quarantined instead of deleted, plaintext refused after the one-time migration, host-key pins kept locally across edits; a changed host key blocks the connection, and after verifying the new fingerprint out of band, **Forget trusted fingerprint** in the server context menu lets you accept it on the next connection.",
+      "**Biometric lock fails closed** and is enforced in the main process while locked.",
+      "**SSH/SFTP hardening:** removed server types refused everywhere, strict post-quantum mode never reuses a classical session, transfer modes preserved, SFTP/exec timeouts, tunnel orphan sessions closed.",
+      "Existing servers, keys and remembered passphrases are untouched; passphrases still persist until Forget."
+    ]
+  },
+  {
     "version": "2.5.20",
     "date": "2026-12-20",
     "notes": [

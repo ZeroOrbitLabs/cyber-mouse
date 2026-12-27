@@ -164,36 +164,6 @@ Object.assign(TEXTS.fr, {
 })
 Object.assign(TEXTS.en, { tagsLimit: 'Maximum 30 tags, 64 characters each.', authMethod: 'Authentication method' })
 
-// <mas-omit> texts of the Cyber Mouse account (shared servers and synchronized credentials)
-Object.assign(TEXTS.fr, {
-  routeSync:
-    'Le nom de la cible est résolu depuis le bastion. Les secrets synchronisés sont accessibles aux membres autorisés.',
-  syncedTag: 'Secret synchronisé',
-  syncedTitle: 'Secrets synchronisés avec votre accord',
-  sync: 'Conserver le secret synchronisé',
-  syncNote: 'Le secret sera chiffré sur Supabase. Les membres autorisés de cet espace pourront l’utiliser.',
-  personal: 'Configuration synchronisée dans votre espace personnel.',
-  team: 'Configuration partagée avec les membres de cette équipe.',
-  saveCloud: 'Enregistrement dans Supabase et actualisation des serveurs…',
-  pending: 'Chargement des serveurs distants…',
-  teams: 'Teams',
-})
-Object.assign(TEXTS.en, {
-  routeSync:
-    'The target name is resolved through the bastion. Synchronized credentials are accessible to authorized members.',
-  syncedTag: 'Synchronized credential',
-  syncedTitle: 'Credentials synchronized with your consent',
-  sync: 'Keep the credential synchronized',
-  syncNote: 'The credential will be encrypted on Supabase. Authorized members of this space will be able to use it.',
-  personal: 'Configuration synchronized in your personal space.',
-  team: 'Configuration shared with this team’s members.',
-  saveCloud: 'Saving to Supabase and refreshing servers…',
-  pending: 'Loading remote servers…',
-  teams: 'Teams',
-})
-// </mas-omit>
-// <mas-only> TEXTS.fr.oneHop = 'Jusqu’à 4 bastions en chaîne'; TEXTS.en.oneHop = 'Up to 4 chained bastions'
-
 /** A text of the server editor in the current language. */
 export function editorText(key: string): string {
   const { lang } = useI18n()

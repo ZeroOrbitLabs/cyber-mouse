@@ -49,6 +49,7 @@ export function registerTunnelService(ctx: AppContext): TunnelsFeature {
   const tunnels = createTunnels({
     send: (channel, status) => ctx.window.send(channel, status),
     connect: serverId => connectFor(ctx, serverId),
+    reuseAllowed: client => ctx.ssh.canReuse(client),
   })
   const list = (): TunnelList => ({ defs, states: tunnels.states() })
   const defOf = (id: string): TunnelDef => {

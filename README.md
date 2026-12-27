@@ -30,7 +30,7 @@
 - **SSH and SFTP only.** Terminal and file explorer for SSH servers. FTP/FTPS, WebDAV and SMB were removed in 2.5.18; cloud storage backends (S3, Azure, Dropbox, OneDrive, Google Drive) were removed in 2.5.17.
 - **Post-quantum SSH.** Key exchange prefers `mlkem768x25519-sha256`; an optional strict mode (Settings, off by default) offers only that algorithm and fails clearly on servers without it. Remembered key passphrases are stored permanently (encrypted on your Mac) and survive quitting, log out, restart and updates; only the explicit Forget action deletes them.
 - **Local only.** No account, no sign-in, no teams, no secret vaults, no telemetry and no in-app updater: update by downloading a new release.
-- **Bring your servers.** Import from Cyberduck, FileZilla, WinSCP, Transmit, WebSSH, MobaXterm, SecureCRT, PuTTY, Tabby and rclone, passwords included when the client allows it.
+- **Encrypted age backup.** *Settings → General* exports the full configuration (passwords and key passphrases included) as a standard age file and imports it back; there is no ZIP import/export and no import from other clients.
 - **11 themes and 14 languages**, and tabs for as many servers as you like.
 
 ## Supported protocols
@@ -55,32 +55,6 @@ Bring your servers along in a few clicks, and find your habits under another nam
 | FileZilla's site manager and transfer queue | Groups, and a [transfer queue](#transfers-and-remote-navigation) that asks what to do with existing files and resumes |
 | Termius hosts and snippets | Servers with groups and favorites, and the built-in terminal (no snippets, no jump hosts) |
 
-
-### Import from other clients
-
-Cyber Mouse looks for the clients installed on this computer: **Cyberduck**, **FileZilla**, **WinSCP**, **Transmit**, **WebSSH**, **MobaXterm**, **SecureCRT**, **PuTTY**, **Tabby** and **rclone**. The home page shows a card for each one with the number of servers still to import (highlighted until they are all in), and the import menu lists them too. Any of them can also be read from a file (*Import → From a file*), for example a WinSCP INI from [Tools → Export/Backup configuration](https://winscp.net/eng/docs/config).
-
-<img src="docs/screenshots/home.png" alt="Home page: import cards for Cyberduck, FileZilla and rclone, with the number of servers waiting" width="100%">
-
-Before anything is written, a **summary** lists the new servers (ticked) and the ones already imported (unticked: tick them to update them instead of creating a copy). Groups and folders follow, and SFTP entries are recognized (FTP, WebDAV and cloud storage entries are skipped, as those backends were removed).
-
-<img src="docs/screenshots/import.png" alt="FileZilla import summary: five servers ticked, with their group and recovered passwords" width="100%">
-
-| Client | Auto import | Passwords |
-|---|---|---|
-| Cyberduck | Yes | No: they are in the macOS keychain |
-| FileZilla | Yes | Yes, except with a master password |
-| WebSSH | Yes | Yes |
-| Transmit | Yes | No: they are in the keychain |
-| WinSCP | From a file (Windows-only client) | Yes, except with a master password |
-| rclone | Yes | Yes, even from an encrypted config (its password is asked) |
-| SecureCRT | Yes | Yes (passphrase asked if needed) |
-| MobaXterm | From a file (Windows-only client) | Yes, with its master password |
-| PuTTY | Yes, and `.reg` files | PuTTY does not save any |
-| Tabby | Yes | No: they are in its own vault |
-| Termius, Commander One | No | Termius encrypts its hosts with no export; Commander One's storage is unknown |
-
-Imported passwords are encrypted on your Mac, like the ones you type. The summary says why a server comes without its password.
 
 ## File explorer
 
@@ -161,7 +135,7 @@ Tab moves from one pane to the other, and typing the start of a name selects it.
 
 Click a server (or press Enter on a focused server) to open it. An animated Cyber Mouse and opening status appear in the central workspace while connecting.
 
-Add servers with a name, host, login and password (or rely on your SSH agent / key). Drag them to reorder, sort A→Z, and **import your servers from the clients you already use** in one click. The welcome page walks you through the options.
+Add servers with a name, host, login and password (or rely on your SSH agent / key), and drag them to reorder or sort A→Z. Importing servers from other clients was removed; to move a configuration between Macs, use the encrypted age backup below.
 
 The server editor has a single **Connection** page (type, host, login, password or key). The former Behavior, Bastion and Options pages were removed; stored values from them are preserved in existing data but are no longer editable. A summary on the right sums up the server, and **Test the connection** checks it before you save, with each step shown. SSH / SFTP is the only server type; a saved server of a removed type (FTP, WebDAV, SMB or a cloud type) stays in the list but connecting or editing it fails with a clear removed-type error. It is never silently deleted.
 
@@ -282,11 +256,13 @@ System, Light, Lavender, Sand, Mint, Dark, Nebula, Midnight, Dracula, Forest and
 
 ### Backup
 
-Import/Export configuration was removed in 2.5.16. The encrypted backup in *Settings → General* (a standard age file) remains the way to move a full configuration, passwords and key passphrases included, to another Mac.
+Import/Export configuration (ZIP) and importing servers from other clients were removed. The encrypted backup in *Settings → General* (a standard age file) is the way to move a full configuration, passwords and key passphrases included, to another Mac. Export and import ask for device-owner authentication (Touch ID, else the account password) and for the backup passphrase; the passphrase is the encryption secret. Imported host-key pins, agent forwarding and proxy/jump routing are stripped, never silently trusted.
+
+A custom configuration folder is sealed like the default one. Sealing gives confidentiality, not freshness or authorship: anyone who can write the folder can replay an older sealed file or, with the recipient public key, seal a forged record — the app refuses plaintext after the one-time migration, keeps host-key pins on this machine only, and prompts again instead of trusting a fingerprint from the folder. Manual conversion without a backup: plaintext is only accepted by the one-time migration in the default app data folder, never in a custom folder. Quit Cyber Mouse, keep the original plaintext files untouched, and copy them into `~/Library/Application Support/Cyberdog/`; if sealed files already exist there, stop and use the age backup instead. Relaunch so the migration seals the copy, verify the servers and one connection (expect a fresh host-key prompt for every server), then delete the original plaintext files everywhere, including synced, shared and version-history copies. Only after that, move the sealed configuration to a custom folder from Settings if wanted.
 
 ## Removed features
 
-To keep the attack surface small, Cyber Mouse removed: sign-in/sign-up and cloud accounts, teams and invitations, secret vaults, the in-app updater, the Transfers panel and its copy-to-server action (explorer copy/paste between servers remains), quick actions, the built-in code editor, bastion/jump-host routing, Behavior/Options in the server editor, Import/Export configuration, the VS Code SSH config import source, and the S3, Azure, Dropbox, OneDrive and Google Drive backends. Saved servers of removed types are preserved in your data and shown in the list, but they no longer connect and fail with a clear error; nothing silently connects another way. Explorer download/upload and folder synchronization remain.
+To keep the attack surface small, Cyber Mouse removed: sign-in/sign-up and cloud accounts, teams and invitations, secret vaults, the in-app updater, the Transfers panel and its copy-to-server action (explorer copy/paste between servers remains), quick actions, the built-in code editor, bastion/jump-host routing, Behavior/Options in the server editor, Import/Export configuration (ZIP), importing servers from other clients, the VS Code SSH config import source, and the S3, Azure, Dropbox, OneDrive and Google Drive backends. Saved servers of removed types are preserved in your data and shown in the list, but they no longer connect and fail with a clear error; nothing silently connects another way. Explorer download/upload and folder synchronization remain.
 
 ## Install
 
@@ -323,7 +299,8 @@ Cyber Mouse is open source (MIT): every line that touches your servers and passw
 
 **Connections**
 - The app connects **directly** from your computer to your servers. Nothing goes through a Cyber Mouse relay.
-- **Host keys** are pinned on first connection (trust on first use, like OpenSSH's `known_hosts`); a changed key blocks the connection until you accept it.
+- **Host keys** are pinned on this machine on first connection (trust on first use, like OpenSSH's `known_hosts`); editing a server keeps its pin, a host/port change resets it only with explicit confirmation, and a changed key blocks the connection. A fingerprint arriving with a configuration folder or backup never suppresses the prompt.
+- **Biometric app lock** (optional, *Settings → General*) is a session/UI barrier enforced in the main process: while locked, sensitive IPC is refused and the lock fails closed. It is not protection against someone who can already use your unlocked macOS account or read the app data folder. Recovery if authentication is impossible: quit, set `"biometricLock": false` in `settings.json` in the app data folder (`~/Library/Application Support/Cyberdog/`; this preferences file itself is plain JSON and is not part of the sealed configuration), relaunch.
 
 **No telemetry.** No analytics, no crash reporting, no tracking. The app only contacts:
 
@@ -396,11 +373,19 @@ test/e2e/            Playwright scenarios driving the built app
 
 ## Website
 
-The static files in [site/](site/) describe Cyber Mouse as it is since 2.5.18: macOS universal only, SSH/SFTP only, no account, teams, secret vaults or cloud storage backends. Preview locally with `python3 -m http.server 8765 --directory site`. The comparison pages are generated by `python3 tools/build-compare-pages.py` from [tools/compare_data.py](tools/compare_data.py): edit the data there, then run the script.
+The static files in [site/](site/) describe Cyber Mouse as it is in 2.5.21: macOS universal only, SSH/SFTP only, no account, teams, secret vaults or cloud storage backends. Preview locally with `python3 -m http.server 8765 --directory site`. The comparison pages are generated by `python3 tools/build-compare-pages.py` from [tools/compare_data.py](tools/compare_data.py): edit the data there, then run the script.
 
 ## Release notes
 
 Every version is on the [GitHub releases](https://github.com/ZeroOrbitLabs/cyber-mouse/releases) page. Entries below describe the version they shipped in; features removed later are noted in the removal entries above them. 
+
+### 2.5.21
+
+- **Age backup and Test connection restored:** the encrypted age backup export/import and the direct SSH+SFTP connection test work again, with validated guards; ZIP import/export and importing from other clients are fully removed.
+- **Configuration durability:** atomic writes, corrupt files preserved/quarantined instead of deleted, plaintext refused after the one-time migration, host-key pins kept locally across edits; a changed host key blocks the connection, and after verifying the new fingerprint out of band, **Forget trusted fingerprint** in the server context menu lets you accept it on the next connection.
+- **Biometric lock fails closed** and is enforced in the main process while locked.
+- **SSH/SFTP hardening:** removed server types refused everywhere, strict post-quantum mode never reuses a classical session, transfer modes preserved, SFTP/exec timeouts, tunnel orphan sessions closed.
+- Existing servers, keys and remembered passphrases are untouched; passphrases still persist until Forget.
 
 ### 2.5.20
 

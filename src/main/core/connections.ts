@@ -26,6 +26,8 @@ export interface SshClient extends CommandClient {
   on(event: string, listener: (...args: unknown[]) => void): unknown
   once(event: string, listener: (...args: unknown[]) => void): unknown
   connectMs?: number
+  /** the key exchange this session negotiated (strict-PQ reuse check) */
+  negotiatedKex?: string
   /** terminal shell channel on another connection's SSH client: closing it must not end the client */
   sharedClient?: boolean
   [member: string]: unknown
@@ -53,6 +55,8 @@ export interface Connection {
   local?: LocalDisk
   server?: StoredServer
   connectMs?: number
+  /** the key exchange this session negotiated (strict-PQ reuse check) */
+  negotiatedKex?: string
   /** terminal shell channel on another connection's SSH client: closing it must not end the client */
   sharedClient?: boolean
   /** temporary folders of files opened in an external editor */
@@ -124,18 +128,24 @@ export class ConnectionRegistry {
     return connection as Connection & { client: SshClient }
   }
 
-  /** An open connection to this server with file access, if any. */
-  findOpen(serverId: string): string | undefined {
-    for (const [id, connection] of this.items) if (connection.server?.id === serverId && connection.sftp) return id
+  /** An open connection to this server with file access, if any. `accept` may refuse a
+   * session (e.g. a classical-kex one while strict PQ is on), forcing a fresh connection. */
+  findOpen(serverId: string, accept?: (client: SshClient | undefined) => boolean): string | undefined {
+    for (const [id, connection] of this.items)
+      if (connection.server?.id === serverId && connection.sftp && (!accept || accept(connection.client))) return id
     return undefined
   }
 
   /** A live SSH client for this server (SFTP connection preferred), so a
    * terminal can open a shell channel instead of a fresh handshake. */
-  findClient(serverId: string): { client: SshClient; server: StoredServer } | undefined {
+  findClient(
+    serverId: string,
+    accept?: (client: SshClient) => boolean,
+  ): { client: SshClient; server: StoredServer } | undefined {
     let fallback: { client: SshClient; server: StoredServer } | undefined
     for (const connection of this.items.values()) {
       if (connection.server?.id !== serverId || !connection.client) continue
+      if (accept && !accept(connection.client)) continue
       const found = { client: connection.client, server: connection.server }
       if (connection.sftp) return found
       fallback ??= found
@@ -147,11 +157,23 @@ export class ConnectionRegistry {
   drop(id: string): void {
     const connection = this.items.get(id)
     if (!connection) return
-    this.onDrop(id)
     this.items.delete(id)
+    try {
+      this.onDrop(id)
+    } catch {
+      // a failing transfer-cancel must not keep the connection registered
+    }
     for (const dir of connection.tmp) {
-      for (const file of fs.readdirSync(dir)) fs.unwatchFile(path.join(dir, file))
-      fs.rmSync(dir, { recursive: true, force: true })
+      try {
+        for (const file of fs.readdirSync(dir)) fs.unwatchFile(path.join(dir, file))
+      } catch {
+        // the temporary folder is already gone
+      }
+      try {
+        fs.rmSync(dir, { recursive: true, force: true })
+      } catch {
+        // busy or locked (an external editor may hold it); the connection still closes
+      }
     }
     this.window.send('conn:closed', id)
   }

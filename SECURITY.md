@@ -24,7 +24,7 @@ unless you prefer otherwise, and the advisory is published after the release is 
 ## Scope
 
 In scope: the desktop app (main process, interface, preload bridge), the way it stores credentials, verifies host
-keys and runs commands on servers, the import of other clients' configurations and the release artifacts.
+keys and runs commands on servers, the encrypted age backup and the release artifacts.
 
 Out of scope: vulnerabilities in the servers you connect to, and issues that need an attacker who already controls
 your user account on this computer.

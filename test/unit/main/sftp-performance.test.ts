@@ -434,7 +434,10 @@ describe('drag-out downloads', () => {
     let active = 0
     let peak = 0
     const files: any = {
-      stat: (p: string, cb: any) => cb(null, { size: 10, mtime: 1, isDirectory: () => p === '/dir' }),
+      stat: (p: string, cb: any) =>
+        cb(null, { size: 10, mtime: 1, mode: 0o100644, isDirectory: () => p === '/dir', isSymbolicLink: () => false }),
+      lstat: (p: string, cb: any) =>
+        cb(null, { size: 10, mtime: 1, mode: 0o100644, isDirectory: () => p === '/dir', isSymbolicLink: () => false }),
       readdir: (_p: string, cb: any) =>
         cb(
           null,
@@ -444,12 +447,14 @@ describe('drag-out downloads', () => {
             attrs: { mode: 0o100644, size: 10, mtime: 0, uid: 0, gid: 0 },
           })),
         ),
-      fastGet: async (_remote: string, local: string, cb: any) => {
+      createReadStream: () => {
         peak = Math.max(peak, ++active)
-        await delay(10)
-        active--
-        fs.writeFileSync(local, 'x')
-        cb(null)
+        const stream = new PassThrough()
+        setTimeout(() => {
+          active--
+          stream.end('x')
+        }, 10)
+        return stream
       },
     }
     const ctx: any = {
@@ -571,6 +576,8 @@ describe('review fixes', () => {
   it('drag-out stops at a symlink cycle instead of recursing forever', async () => {
     const files: any = {
       stat: (_p: string, cb: any) => cb(null, { size: 0, mtime: 1, isDirectory: () => true }),
+      lstat: (_p: string, cb: any) =>
+        cb(null, { size: 0, mtime: 1, isDirectory: () => true, isSymbolicLink: () => false }),
       readdir: (_p: string, cb: any) =>
         cb(null, [{ filename: 'loop', longname: '', attrs: { mode: 0o040755, size: 0, mtime: 0, uid: 0, gid: 0 } }]),
       fastGet: (_r: string, _l: string, cb: any) => cb(null),

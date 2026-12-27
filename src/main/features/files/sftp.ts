@@ -1,12 +1,16 @@
 // Typed calls on a file access (ssh2's SFTP, or a storage back-end speaking the same interface), plus the
 // bounded pipelining every tree walk shares: many small requests in flight hide the round-trip time, but an
 // unbounded fan-out (one stat per symlink in a huge folder, say) would swamp the server and this process.
+import fs from 'node:fs'
 import { posix } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { byteCap } from '../storage/sftp-over'
 import type { FileAccess } from '../../core/connections'
 import { call } from '../../core/shell'
 
 export interface FileStat {
   mode: number
+  modeKnown?: boolean
   size: number
   mtime: number | Date
   uid: number
@@ -29,8 +33,9 @@ export const fileType = (mode: number): number => mode & TYPE_MASK
 export const stat = (files: FileAccess, path: string): Promise<FileStat> => call(files, 'stat', path)
 export const lstat = (files: FileAccess, path: string): Promise<FileStat> => call(files, 'lstat', path)
 
+/** lstat-based: a broken symbolic link still occupies its name */
 export const exists = (files: FileAccess, path: string): Promise<boolean> =>
-  stat(files, path).then(
+  lstat(files, path).then(
     () => true,
     () => false,
   )
@@ -162,4 +167,56 @@ export function safeChildPath(dir: string, name: string): string | null {
   if (!name || name === '.' || name === '..' || name.includes('/') || name.includes('\\') || name.includes('\0'))
     return null
   return posix.join(dir, name)
+}
+
+/** Tree walks stop here instead of recursing/listing without bound. */
+export const MAX_TREE_DEPTH = 64
+export const MAX_TREE_ENTRIES = 200000
+
+export interface DownloadCap {
+  maxBytes: number
+  /** creation mode of the local file (default 0600) */
+  mode?: number
+  /** no bytes for this long aborts the download */
+  inactivityMs?: number
+  /** a byte budget shared by parallel downloads of one job */
+  shared?: { left: number }
+}
+
+/**
+ * Downloads one file through a stream with a hard byte cap and an inactivity
+ * deadline, instead of fastGet trusting the size the server announced.
+ * A partial file is removed on failure.
+ */
+export async function downloadCapped(
+  files: FileAccess,
+  remote: string,
+  local: string,
+  { maxBytes, mode = 0o600, inactivityMs = 120000, shared }: DownloadCap,
+): Promise<void> {
+  const reader = files.createReadStream(remote)
+  const writer = fs.createWriteStream(local, { mode })
+  let timer: NodeJS.Timeout | undefined
+  let stall: (error: Error) => void = () => {}
+  const stalled = new Promise<never>((_resolve, reject) => (stall = reject))
+  const arm = (): void => {
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => {
+      const error = new Error('Download stalled: no data received')
+      reader.destroy(error)
+      writer.destroy(error)
+      stall(error)
+    }, inactivityMs)
+    timer.unref?.()
+  }
+  arm()
+  reader.on('data', arm)
+  try {
+    await Promise.race([pipeline(reader, byteCap(maxBytes, shared), writer), stalled])
+  } catch (error) {
+    await fs.promises.rm(local, { force: true }).catch(() => {})
+    throw error
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
 }

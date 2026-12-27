@@ -12,7 +12,6 @@
 @import '../layout/empty-state.css';
 @import '../features/servers/servers.css';
 @import '../features/tabs/tabs.css';
-@import '../features/client-import/client-import.css';
 @import '../features/explorer/explorer.css';
 @import '../features/server-tab/server-tab.css';
 @import '../features/terminal/terminal.css';

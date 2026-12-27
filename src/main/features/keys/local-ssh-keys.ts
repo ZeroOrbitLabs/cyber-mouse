@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { utils } from 'ssh2'
+import { ensurePrivateDir, writeFileAtomicSync } from '../../core/atomic-file'
 import type { PrivateKeyInfo } from '@shared/ops/types'
 
 export interface PrivateKey {
@@ -86,11 +87,21 @@ export function listPrivateKeys(home: string = os.homedir(), extra: string[] = [
 /** a private copy of the key in the container's folder (name-2, name-3… when another key has the name) */
 export function copyIntoContainer(file: string, dir: string): PrivateKey {
   const { text } = readPrivateKey(file)
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  ensurePrivateDir(dir)
   const base = path.basename(file).replace(/[^\w.@-]/g, '_') || 'key'
   let target = path.join(dir, base)
-  for (let i = 2; fs.existsSync(target) && fs.readFileSync(target, 'utf8') !== text; i++)
+  for (let i = 2; ; i++) {
+    try {
+      const stat = fs.lstatSync(target)
+      // a pre-planted symlink or wide-mode file is never written through:
+      // the atomic rename below replaces the entry itself at mode 0600
+      if (stat.isFile() && !stat.isSymbolicLink() && fs.readFileSync(target, 'utf8') === text) break
+      if (stat.isSymbolicLink()) break
+    } catch {
+      break
+    }
     target = path.join(dir, `${base}-${i}`)
-  fs.writeFileSync(target, text, { mode: 0o600 })
+  }
+  writeFileAtomicSync(target, text)
   return readPrivateKey(target)
 }

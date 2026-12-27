@@ -24,6 +24,7 @@ export interface TransferView {
   resumable: boolean
   skipped: number
   error?: string
+  warning?: string
   current?: string
   /** a download on this computer: what "Show in Finder" opens */
   local?: string
@@ -107,6 +108,7 @@ export interface SyncSide {
   dir?: boolean
   size?: number
   mtime?: number
+  mode?: number
 }
 
 /** A difference found by a comparison: what would be sent, deleted or is in conflict. */

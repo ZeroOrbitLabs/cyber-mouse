@@ -27,9 +27,6 @@ export interface LocalBackend extends Backend {
 
 const DRIVE_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 
-/** broken symbolic links stay listable */
-const statOf = (file: string) => fs.promises.stat(file).catch(() => fs.promises.lstat(file))
-
 class LocalStorage implements LocalBackend {
   readonly resumableWrite = true
   private readonly win: boolean
@@ -52,9 +49,10 @@ class LocalStorage implements LocalBackend {
   }
 
   private entry(name: string, st: fs.Stats): Entry {
+    const link = st.isSymbolicLink()
     const dir = st.isDirectory()
     const owner = this.win ? {} : { mode: st.mode & 0o7777, user: String(st.uid), group: String(st.gid) }
-    return { name, dir, size: dir ? 0 : st.size, mtime: st.mtimeMs, ...owner }
+    return { name, dir, link, size: dir ? 0 : st.size, mtime: st.mtimeMs, ...owner }
   }
 
   /** Windows without a root: '/' is the list of drives */
@@ -70,6 +68,16 @@ class LocalStorage implements LocalBackend {
     if (this.isDrives(p)) return { dir: true }
     try {
       const { name: _name, ...stat } = this.entry('', await fs.promises.stat(this.nativePath(p)))
+      return stat
+    } catch (error) {
+      throw wrap(error, p)
+    }
+  }
+
+  async lstat(p: string): Promise<Stat> {
+    if (this.isDrives(p)) return { dir: true }
+    try {
+      const { name: _name, ...stat } = this.entry('', await fs.promises.lstat(this.nativePath(p)))
       return stat
     } catch (error) {
       throw wrap(error, p)
@@ -97,7 +105,15 @@ class LocalStorage implements LocalBackend {
   /** an entry; null when it vanished or cannot be read */
   private async listed(dir: string, name: string): Promise<Entry | null> {
     try {
-      return this.entry(name, await statOf(path.join(dir, name)))
+      const file = path.join(dir, name)
+      const entry = this.entry(name, await fs.promises.lstat(file))
+      if (entry.link) {
+        // shown with the target's size/date, but still reported as a link so
+        // tree walks (chmod/remove/transfer) never follow it
+        const target = await fs.promises.stat(file).catch(() => null)
+        if (target) Object.assign(entry, { size: target.isDirectory() ? 0 : target.size, mtime: target.mtimeMs })
+      }
+      return entry
     } catch {
       return null
     }
@@ -107,8 +123,8 @@ class LocalStorage implements LocalBackend {
     return this.appleDouble && name.startsWith('._') && names.includes(name.slice(2))
   }
 
-  mkdir(p: string): Promise<unknown> {
-    return fs.promises.mkdir(this.nativePath(p))
+  mkdir(p: string, mode?: number): Promise<unknown> {
+    return fs.promises.mkdir(this.nativePath(p), mode === undefined ? undefined : { mode })
   }
 
   async remove(p: string, dir?: boolean): Promise<void> {
@@ -156,8 +172,9 @@ class LocalStorage implements LocalBackend {
   }
 
   /** offset > 0 continues an interrupted upload: the file is kept and written from that position */
-  putStream(p: string, stream: Readable, offset = 0): Promise<void> {
-    return pipeline(stream, fs.createWriteStream(this.nativePath(p), offset ? { flags: 'r+', start: offset } : {}))
+  putStream(p: string, stream: Readable, offset = 0, mode?: number): Promise<void> {
+    const options = offset ? { flags: 'r+', start: offset, mode } : { mode }
+    return pipeline(stream, fs.createWriteStream(this.nativePath(p), options))
   }
 
   chmod(p: string, mode: number): Promise<void> {

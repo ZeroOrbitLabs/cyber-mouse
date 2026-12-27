@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The terminals: the lines they keep, and their logs (for every server here, for one in its Behaviour page; the
-// folder is chosen only here, not in the Mac App Store edition, which keeps them in its container).
+// folder is chosen only here).
 import { onMounted, ref } from 'vue'
 import { t } from '../../../i18n'
 import { api } from '../../../services/api'
@@ -11,7 +11,6 @@ import type { SettingsDraft } from '../settings-draft'
 
 const draft = defineModel<SettingsDraft>({ required: true })
 
-const folderShown = !__MAS__
 const SCROLLBACK_CHOICES = [1000, 5000, 10000, 25000, 50000, 100000]
 /** the folder used when none is chosen */
 const defaultLogFolder = ref('')
@@ -41,7 +40,7 @@ onMounted(async () => {
     :help="t('term.predictive_echo_help')"
   />
   <SettingCheck v-model="draft.termLog" :title="t('termlog.all')" :help="t('termlog.all_help')" />
-  <SettingField v-if="folderShown" :title="t('termlog.folder')" :help="t('termlog.folder_help')">
+  <SettingField :title="t('termlog.folder')" :help="t('termlog.folder_help')">
     <IconField icon="folder">
       <input v-model="draft.termLogDir" type="text" :placeholder="defaultLogFolder" spellcheck="false" />
       <template #trailing>

@@ -31,6 +31,7 @@ function serverOperations(servers: Ref<PublicServer[]>, groups: Ref<Group[]>) {
       return servers.value
     },
     async remove(id: string): Promise<void> {
+      await api.invoke('bastions:cancel-server', id).catch(() => {})
       servers.value = await api.invoke('servers:delete', id)
     },
     async setFavorite(server: PublicServer, favorite: boolean): Promise<void> {
@@ -93,13 +94,6 @@ export const useServers = defineStore('servers', () => {
   const groups = shallowRef<Group[]>([])
   const query = ref('')
   const searching = ref(false)
-
-  api.on('servers:changed', list => (servers.value = list))
-  /** the groups of the personal space and the teams, changed from another computer */
-  api.on('shared:changed', assets => {
-    const shared = assets as { groups?: Group[] }
-    if (shared.groups) groups.value = shared.groups
-  })
 
   async function load(): Promise<void> {
     ;[servers.value, groups.value] = await Promise.all([api.invoke('servers:list'), api.invoke('groups:list')])

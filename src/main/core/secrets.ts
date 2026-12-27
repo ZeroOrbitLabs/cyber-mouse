@@ -26,10 +26,26 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { safeStorage } from 'electron'
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js'
+import { tightenMode } from './atomic-file'
 
 const LOCAL_PREFIX = 'cm1:'
 const HYBRID_PREFIX = 'cm2:'
+/** cm3: like cm2, but the AES-GCM AAD and HKDF info bind the blob to its context
+ * (which server/field it belongs to), so a blob copied into another record —
+ * e.g. a database password pasted into an attacker server — does not decrypt. */
+const BOUND_PREFIX = 'cm3:'
 const HYBRID_INFO = 'cyber-mouse secret v2 ML-KEM-768+X25519'
+
+/** Contexts binding a secret blob to its place. Old cm1:/cm2:/Keychain blobs
+ * carry no context; they decrypt once and are re-encrypted bound on rewrite. */
+export const secretContext = {
+  serverPass: (serverId: string) => `server:${serverId}:pass`,
+  serverProxyPass: (serverId: string) => `server:${serverId}:proxyPass`,
+  serverToken: (serverId: string) => `server:${serverId}:token`,
+  dbLogin: (serverId: string, instanceId: string) => `db-login:${serverId}:${instanceId}`,
+  keyPassphrases: 'key-passphrases',
+  configIdentity: 'config-identity',
+} as const
 
 let storeDir: string | undefined
 let storePlatform: string = process.platform
@@ -42,7 +58,6 @@ export function initSecrets(userData: string, platform: string = process.platfor
   storePlatform = platform
   localKey = undefined
   hybridIdentity = undefined
-  encryptedCache.clear()
   decryptedCache.clear()
 }
 
@@ -57,6 +72,7 @@ function readLocalKey(): Buffer | undefined {
   try {
     const key = fs.readFileSync(keyFile())
     if (key.length !== 32) throw new Error('secret key file is damaged')
+    tightenMode(keyFile())
     return key
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
@@ -91,7 +107,6 @@ function loadLocalKey(create: boolean): Buffer {
   }
   return localKey
 }
-
 
 interface HybridIdentity {
   mlkemPublic: Buffer
@@ -134,6 +149,29 @@ function x25519Shared(secretKey: Buffer, publicKey: Buffer): Buffer {
   return crypto.diffieHellman({ privateKey: priv, publicKey: pub })
 }
 
+/** The public half derived from an X25519 secret key. */
+export function x25519PublicFromSecret(secretKey: Buffer): Buffer {
+  const priv = crypto.createPrivateKey({
+    key: Buffer.concat([Buffer.from('302e020100300506032b656e04220420', 'hex'), secretKey]),
+    format: 'der',
+    type: 'pkcs8',
+  })
+  const pub = crypto.createPublicKey(priv).export({ format: 'jwk' }) as { x: string }
+  return Buffer.from(pub.x, 'base64url')
+}
+
+/** A swapped public half would seal secrets to someone else's key: refuse. */
+export type MlKem768 = typeof ml_kem768
+
+export function assertIdentityMatches(identity: HybridIdentity, kemImpl: typeof ml_kem768 = ml_kem768): void {
+  if (!x25519PublicFromSecret(identity.xSecret).equals(identity.xPublic))
+    throw new Error('secret identity file is damaged: X25519 public/private mismatch')
+  const kem = kemImpl.encapsulate(identity.mlkemPublic)
+  const shared = kemImpl.decapsulate(kem.cipherText, identity.mlkemSecret)
+  if (!Buffer.from(shared).equals(Buffer.from(kem.sharedSecret)))
+    throw new Error('secret identity file is damaged: ML-KEM public/private mismatch')
+}
+
 function readHybridIdentity(): HybridIdentity | undefined {
   let text: string
   try {
@@ -151,12 +189,14 @@ function readHybridIdentity(): HybridIdentity | undefined {
   const stored = JSON.parse(text) as Record<string, unknown>
   if (stored.version !== 1 || stored.provider !== 'local-file' || stored.kem !== 'ML-KEM-768+X25519')
     throw new Error('secret identity file is unsupported')
-  return {
+  const identity: HybridIdentity = {
     mlkemPublic: unb64(stored.mlkemPublic, 1184),
     mlkemSecret: unb64(stored.mlkemSecret, 2400),
     xPublic: unb64(stored.xPublic, 32),
     xSecret: unb64(stored.xSecret, 32),
   }
+  assertIdentityMatches(identity)
+  return identity
 }
 
 /** create: only encryption may create the identity; decryption never invents one */
@@ -225,16 +265,19 @@ function loadHybridIdentity(create: boolean): HybridIdentity {
   return hybridIdentity
 }
 
-function hybridKey(mlkemSecret: Uint8Array, xSecret: Buffer, transcript: Buffer): Buffer {
+function hybridKey(mlkemSecret: Uint8Array, xSecret: Buffer, transcript: Buffer, context?: string): Buffer {
   const salt = crypto.createHash('sha512').update(transcript).digest()
   const ikm = Buffer.concat([Buffer.from(mlkemSecret), xSecret])
-  return Buffer.from(crypto.hkdfSync('sha512', ikm, salt, HYBRID_INFO, 32))
+  const info = context ? `${HYBRID_INFO}|${context}` : HYBRID_INFO
+  return Buffer.from(crypto.hkdfSync('sha512', ikm, salt, info, 32))
 }
+
+const aadOf = (context?: string): Buffer => Buffer.from(context ? `${HYBRID_INFO}|${context}` : HYBRID_INFO)
 
 const identityFingerprint = (identity: HybridIdentity): Buffer =>
   crypto.createHash('sha256').update(identity.mlkemPublic).update(identity.xPublic).digest().subarray(0, 8)
 
-function encryptHybrid(value: string): string {
+function encryptHybrid(value: string, context?: string): string {
   const identity = loadHybridIdentity(true)
   const kem = ml_kem768.encapsulate(identity.mlkemPublic)
   const ephemeral = x25519Pair()
@@ -244,17 +287,26 @@ function encryptHybrid(value: string): string {
     identity.mlkemPublic,
     identity.xPublic,
   ])
-  const key = hybridKey(kem.sharedSecret, x25519Shared(ephemeral.secretKey, identity.xPublic), transcript)
+  const key = hybridKey(kem.sharedSecret, x25519Shared(ephemeral.secretKey, identity.xPublic), transcript, context)
   const iv = crypto.randomBytes(12)
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
-  cipher.setAAD(Buffer.from(HYBRID_INFO))
+  cipher.setAAD(aadOf(context))
   const data = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
-  const raw = Buffer.concat([identityFingerprint(identity), Buffer.from(kem.cipherText), ephemeral.publicKey, iv, cipher.getAuthTag(), data])
-  return HYBRID_PREFIX + raw.toString('base64')
+  const raw = Buffer.concat([
+    identityFingerprint(identity),
+    Buffer.from(kem.cipherText),
+    ephemeral.publicKey,
+    iv,
+    cipher.getAuthTag(),
+    data,
+  ])
+  return (context ? BOUND_PREFIX : HYBRID_PREFIX) + raw.toString('base64')
 }
 
-function decryptHybrid(value: string): string {
+function decryptHybrid(value: string, context?: string): string {
   const identity = loadHybridIdentity(false)
+  const bound = value.startsWith(BOUND_PREFIX)
+  if (bound && !context) throw new Error('secret is bound to a context; refusing to decrypt without it')
   const raw = Buffer.from(value.slice(HYBRID_PREFIX.length), 'base64')
   if (raw.length < 8 + 1088 + 32 + 12 + 16) throw new Error('damaged secret')
   if (!raw.subarray(0, 8).equals(identityFingerprint(identity)))
@@ -266,9 +318,10 @@ function decryptHybrid(value: string): string {
     ml_kem768.decapsulate(kemCiphertext, identity.mlkemSecret),
     x25519Shared(identity.xSecret, ephemeralPublic),
     transcript,
+    bound ? context : undefined,
   )
   const decipher = crypto.createDecipheriv('aes-256-gcm', key, raw.subarray(1128, 1140))
-  decipher.setAAD(Buffer.from(HYBRID_INFO))
+  decipher.setAAD(aadOf(bound ? context : undefined))
   decipher.setAuthTag(raw.subarray(1140, 1156))
   return Buffer.concat([decipher.update(raw.subarray(1156)), decipher.final()]).toString('utf8')
 }
@@ -286,57 +339,71 @@ export const keychainAvailable = (): boolean =>
 
 /** True for a blob written by the old macOS Keychain (safeStorage) format. */
 export const isLegacySecret = (value: string | undefined): boolean =>
-  !!value && useLocalKey() && !value.startsWith(HYBRID_PREFIX)
+  !!value && useLocalKey() && !value.startsWith(BOUND_PREFIX)
 
-// Cache both directions for the session: a given secret touches the legacy
-// Keychain at most once per launch while it is being migrated.
-const encryptedCache = new Map<string, string>()
+/** True when the blob is in the current context-bound format (or no local key is in use). */
+export const isBoundSecret = (value: string | undefined): boolean =>
+  !value || !useLocalKey() || value.startsWith(BOUND_PREFIX)
+
+// Decrypted values are cached for the session (bounded), so a legacy blob
+// touches the Keychain at most once per launch while it is being migrated.
+// Ciphertexts are never reused: the same plaintext encrypts differently
+// every time. Forget clears this cache (clearSecretCaches).
 const decryptedCache = new Map<string, string>()
+const MAX_DECRYPTED_CACHE = 512
 
-export function encryptSecret(value: string, unavailableMessage: string): string {
+export function clearSecretCaches(): void {
+  decryptedCache.clear()
+}
+
+export function encryptSecret(value: string, unavailableMessage: string, context?: string): string {
   if (!keychainAvailable()) throw new Error(unavailableMessage)
-  const cached = encryptedCache.get(value)
-  if (cached) return cached
-  let encrypted: string
   try {
-    encrypted = useLocalKey() ? encryptHybrid(value) : safeStorage.encryptString(value).toString('base64')
+    const encrypted = useLocalKey()
+      ? encryptHybrid(value, context)
+      : safeStorage.encryptString(value).toString('base64')
+    decryptedCache.set(`${context ?? ''}\0${encrypted}`, value)
+    return encrypted
   } catch (error) {
     throw new Error(unavailableMessage, { cause: error })
   }
-  encryptedCache.set(value, encrypted)
-  decryptedCache.set(encrypted, value)
-  return encrypted
 }
 
-export function decryptSecret(value: string | undefined): string | undefined {
+export function decryptSecret(value: string | undefined, context?: string): string | undefined {
   if (!value) return undefined
-  const cached = decryptedCache.get(value)
+  const cacheKey = `${context ?? ''}\0${value}`
+  const cached = decryptedCache.get(cacheKey)
   if (cached !== undefined) return cached
   let decrypted: string
-  if (useLocalKey() && value.startsWith(HYBRID_PREFIX)) decrypted = decryptHybrid(value)
+  if (useLocalKey() && (value.startsWith(HYBRID_PREFIX) || value.startsWith(BOUND_PREFIX)))
+    decrypted = decryptHybrid(value, context)
   else if (useLocalKey() && value.startsWith(LOCAL_PREFIX)) decrypted = decryptLocal(value)
   else decrypted = safeStorage.decryptString(Buffer.from(value, 'base64'))
-  decryptedCache.set(value, decrypted)
-  // A legacy blob that just decrypted is re-encrypted in the hybrid format
-  // in memory, so any store that rewrites itself migrates off the Keychain.
-  // Only this migration may create the identity during a decrypt call;
-  // decrypting a cm2: blob never creates one.
-  if (isLegacySecret(value)) {
-    try {
-      const migrated = encryptHybrid(decrypted)
-      encryptedCache.set(decrypted, migrated)
-      decryptedCache.set(migrated, decrypted)
-    } catch {
-      /* migration is best-effort; the decrypted secret is still returned */
-    }
-  }
+  if (decryptedCache.size >= MAX_DECRYPTED_CACHE) decryptedCache.clear()
+  decryptedCache.set(cacheKey, decrypted)
   return decrypted
 }
 
-/** Decrypts, or '' when the value cannot be read anymore (another keychain, a damaged file). */
-export function decryptOrEmpty(value: string | undefined): string {
+/**
+ * Re-encrypts a legacy/cm2 blob in the current context-bound format.
+ * Returns the original blob unchanged when it is already bound or cannot be
+ * decrypted right now (migration retries on a later launch; the secret is
+ * never replaced by an empty value).
+ */
+export function migrateSecret(value: string | undefined, context: string): string | undefined {
+  if (!value || isBoundSecret(value)) return value
   try {
-    return decryptSecret(value) ?? ''
+    const plain = decryptSecret(value, context)
+    return plain === undefined ? value : encryptSecret(plain, 'keychain_unavailable', context)
+  } catch {
+    return value
+  }
+}
+
+/** Decrypts, or '' when the value cannot be read anymore (another keychain, a damaged file). */
+export function decryptOrEmpty(value: string | undefined, context?: string): string {
+  try {
+    return decryptSecret(value, context) ?? ''
   } catch {
     return ''
   }

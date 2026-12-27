@@ -5,9 +5,14 @@
 // parameter set) and X25519 each contribute a shared secret, HKDF-SHA-512 combines
 // them, and AES-256-GCM encrypts the file. Breaking either leg alone is not enough
 // to read a sealed file. The identity's private keys never touch disk in clear:
-// they are wrapped by the secret store (core/secrets) in userData, mode 600.
-// Without a keychain there is no identity and no sealing (legacy plaintext), rather
-// than a key stored next to the data it protects. A sealed file that cannot be
+// they are wrapped by the secret store (core/secrets) in userData, mode 600 —
+// on macOS that is a mode-600 local identity file (secret-identity.json),
+// NOT the login Keychain (see core/secrets for why). Secrets use
+// ML-KEM-768+X25519; the configuration codec here uses ML-KEM-1024+X25519.
+// Without a keychain there is no identity and no sealing (legacy plaintext,
+// with a persistent banner), rather than a key stored next to the data it
+// protects. But when a keychain IS available and identity creation fails,
+// sealing fails closed instead of silently downgrading to plaintext. A sealed file that cannot be
 // opened is an error, never silently skipped or overwritten. Rollback to an older
 // sealed copy and deletion of items are not detected. Sealed files keep their .json
 // names, so do not downgrade to a build without sealing: it would misread and
@@ -16,7 +21,16 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { ml_kem1024 } from '@noble/post-quantum/ml-kem.js'
-import { decryptSecret, encryptSecret, isLegacySecret, keychainAvailable } from './secrets'
+import { tightenMode } from './atomic-file'
+import {
+  assertIdentityMatches,
+  decryptSecret,
+  encryptSecret,
+  isLegacySecret,
+  keychainAvailable,
+  secretContext,
+  type MlKem768,
+} from './secrets'
 
 const FORMAT = 'cyber-mouse-sealed'
 const INFO = 'cyber-mouse config v1'
@@ -160,6 +174,7 @@ function saveIdentity(file: string, identity: Identity): void {
     wrappedPrivate: encryptSecret(
       JSON.stringify({ mlkemSecret: b64(identity.mlkemSecret), xSecret: b64(identity.xSecret) }),
       'keychain_unavailable',
+      secretContext.configIdentity,
     ),
   }
   fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -192,14 +207,21 @@ function saveIdentity(file: string, identity: Identity): void {
 }
 
 function loadIdentity(file: string): Identity {
+  tightenMode(file)
   const stored = JSON.parse(fs.readFileSync(file, 'utf8')) as StoredIdentity
   if (stored.version !== 1) throw new Error('sealed config: unsupported identity')
-  const priv = JSON.parse(decryptSecret(stored.wrappedPrivate) ?? '') as { mlkemSecret: string; xSecret: string }
+  const priv = JSON.parse(decryptSecret(stored.wrappedPrivate, secretContext.configIdentity) ?? '') as {
+    mlkemSecret: string
+    xSecret: string
+  }
   // One-time migration off the macOS Keychain (see core/secrets): rewrite
   // the wrapped identity in the local format so later launches never prompt.
   if (isLegacySecret(stored.wrappedPrivate)) {
     try {
-      const migrated = { ...stored, wrappedPrivate: encryptSecret(JSON.stringify(priv), 'keychain_unavailable') }
+      const migrated = {
+        ...stored,
+        wrappedPrivate: encryptSecret(JSON.stringify(priv), 'keychain_unavailable', secretContext.configIdentity),
+      }
       const temp = file + '.tmp-' + process.pid
       fs.rmSync(temp, { force: true })
       const fd = fs.openSync(temp, 'wx', 0o600)
@@ -215,12 +237,15 @@ function loadIdentity(file: string): Identity {
       /* the in-memory identity is correct; migration retries next launch */
     }
   }
-  return {
+  const identity: Identity = {
     mlkemPublic: unb64(stored.mlkemPublic, 1568),
     xPublic: unb64(stored.xPublic, 32),
     mlkemSecret: unb64(priv.mlkemSecret, 3168),
     xSecret: unb64(priv.xSecret, 32),
   }
+  // a swapped public half would seal the configuration to someone else's key
+  assertIdentityMatches(identity, ml_kem1024 as unknown as MlKem768)
+  return identity
 }
 
 /**
@@ -229,6 +254,13 @@ function loadIdentity(file: string): Identity {
  * keychain can no longer unwrap yields a codec that fails closed: sealed files
  * error instead of being skipped, replaced, or re-sealed under a new identity.
  */
+const failClosedCodec = (reason: string): ConfigCodec => {
+  const fail = (): never => {
+    throw new Error(reason)
+  }
+  return { seal: fail, open: fail }
+}
+
 export function createConfigCodec(userData: string): ConfigCodec | null {
   const file = path.join(userData, 'config-identity.json')
   if (!fs.existsSync(file)) {
@@ -238,16 +270,30 @@ export function createConfigCodec(userData: string): ConfigCodec | null {
       saveIdentity(file, identity)
       return codecFor(identity)
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') return null
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST')
+        // A keychain is available but the identity could not be created:
+        // fail closed. Silently writing plaintext here would downgrade the
+        // whole configuration without the user ever being told.
+        return failClosedCodec(
+          'sealed config: identity could not be created (' + (error as Error).message + '); refusing plaintext',
+        )
       // another instance created it first: fall through and load theirs
     }
   }
   try {
     return codecFor(loadIdentity(file))
   } catch {
-    const fail = (): never => {
-      throw new Error('sealed config: identity cannot be unlocked by this keychain')
-    }
-    return { seal: fail, open: fail }
+    return failClosedCodec('sealed config: identity cannot be unlocked by this keychain')
+  }
+}
+
+/** True when this codec can actually seal (not null, not fail-closed). */
+export function codecUsable(codec: ConfigCodec | null): boolean {
+  if (!codec) return false
+  try {
+    codec.seal('', 'probe')
+    return true
+  } catch {
+    return false
   }
 }

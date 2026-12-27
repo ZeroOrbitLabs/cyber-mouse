@@ -3,6 +3,7 @@ import type { AppContext } from '../../core/app-context'
 import type { ShellStream, SshClient } from '../../core/connections'
 import { handle, listen } from '../../core/ipc'
 import { call, cdCommand } from '../../core/shell'
+import { isShell, REMOVED_TYPE_MESSAGE } from '../../../shared/servers/server-type'
 import { registerLocalTerminal } from './local-terminal'
 import { TerminalLogs } from './session-logs'
 
@@ -21,9 +22,11 @@ export async function openShell(ctx: AppContext, logs: TerminalLogs, { id, serve
   let shared = false
   try {
     const server = await ctx.servers.resolve(serverId)
+    if (!isShell(server)) throw new Error(REMOVED_TYPE_MESSAGE)
     // reuse the live SSH connection (e.g. the SFTP one): a shell channel on
-    // it, no fresh handshake; only connect anew when none is live
-    const existing = connections.findClient(serverId)
+    // it, no fresh handshake; only connect anew when none is live — and never
+    // reuse a classical-kex session while strict post-quantum mode is on
+    const existing = connections.findClient(serverId, client => ctx.ssh.canReuse(client))
     shared = !!existing
     client = existing?.client ?? (await ctx.ssh.connect(server, { ticket }))
     const stream = await call<ShellStream>(client, 'shell', { term: 'xterm-256color', cols, rows })
@@ -77,18 +80,22 @@ function registerLogs(ctx: AppContext, logs: TerminalLogs): void {
     if (!connection?.stream || !connection.server) throw new Error('err.lost')
     return logs.start(id, connection.server)
   })
-  handle('termlog:read', (file, from) => logs.read(file, from))
-  handle('termlog:watch', file => logs.watch(file))
-  handle('termlog:unwatch', file => logs.unwatch(file))
 }
+
+const validResize = (id: unknown, cols: unknown, rows: unknown): boolean =>
+  typeof id === 'string' &&
+  id.length <= 200 &&
+  Number.isSafeInteger(cols) &&
+  Number.isSafeInteger(rows) &&
+  (cols as number) >= 1 &&
+  (cols as number) <= 1000 &&
+  (rows as number) >= 1 &&
+  (rows as number) <= 500
 
 /** -> what closes the logs when the app quits */
 export function registerTerminals(ctx: AppContext): { close(): void } {
   const { connections } = ctx
-  const logs = new TerminalLogs(
-    () => ctx.settings.termLogRoot,
-    file => ctx.window.send('termlog:changed', file),
-  )
+  const logs = new TerminalLogs(() => ctx.settings.termLogRoot)
   // eslint-disable-next-line max-params -- the signature of the IPC contract
   handle('term:open', (id, serverId, cols, rows, cwd) => openShell(ctx, logs, { id, serverId, cols, rows, cwd }))
   registerLogs(ctx, logs)
@@ -99,7 +106,7 @@ export function registerTerminals(ctx: AppContext): { close(): void } {
   })
   listen('term:resize', (_event, id, cols, rows) => {
     const connection = connections.get(id)
-    if (!connection || !(cols > 0 && rows > 0)) return
+    if (!connection || !validResize(id, cols, rows)) return
     if (!connection.pty) return connection.stream?.setWindow(rows, cols, 0, 0)
     try {
       connection.pty.resize(cols, rows)

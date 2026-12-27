@@ -29,7 +29,7 @@ function fakeCtx(connections: ConnectionRegistry, connect: () => Promise<unknown
     extension: {},
     window: { send: () => {} },
     servers: { resolve: async () => ({ id: 'srv1', name: 'S', host: 'h', port: 22, user: 'root' }) },
-    ssh: { connect },
+    ssh: { connect, canReuse: () => true },
     settings: { logsTerminalsOf: () => false },
   } as never
 }

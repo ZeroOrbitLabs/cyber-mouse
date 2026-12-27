@@ -7,10 +7,10 @@ import * as discoveryModel from '../../../shared/databases/discovery'
 import * as redisModel from '../../../shared/databases/redis'
 import * as sqlModel from '../../../shared/databases/sql'
 import type { AppContext } from '../../core/app-context'
-import { decryptSecret } from '../../core/secrets'
+import { decryptSecret, secretContext } from '../../core/secrets'
 import { exec, execSplit, lastLines, type SplitResult } from '../../core/shell'
 import { docker, type Shell } from '../docker/docker-cli'
-import { DbLogins } from './logins'
+import type { DbLogins } from './logins'
 
 export type Instance = FoundInstance
 
@@ -45,10 +45,7 @@ export class DbClient {
   readonly logins: DbLogins
 
   constructor(private readonly ctx: AppContext) {
-    this.logins = new DbLogins(
-      () => ctx.settings.configRoot,
-      () => ctx.t('err.keychain'),
-    )
+    this.logins = ctx.dbLogins
   }
 
   private serverId(connection: Shell): string {
@@ -61,7 +58,13 @@ export class DbClient {
     const containers = snapshot.bins.includes('docker') ? await this.containers(connection) : []
     // sudo: without password (NOPASSWD), with the saved password of the server, or not at all
     if (snapshot.sudo === 'nopass') connection.dbSudo = 'nopass'
-    else connection.dbSudo = decryptSecret(connection.server?.pass) ? 'pass' : 'no'
+    else
+      connection.dbSudo = decryptSecret(
+        connection.server?.pass,
+        connection.server ? secretContext.serverPass(connection.server.id) : undefined,
+      )
+        ? 'pass'
+        : 'no'
     const all = [...snapshot.instances, ...containers]
     connection.dbInstances = new Map(all.map(x => [x.id, x]))
     const instances = [...connection.dbInstances.values()].map(x => {
@@ -89,7 +92,12 @@ export class DbClient {
       { tool, db },
     )
     const pass = login ? login.pass : (instance.secret as string) || ''
-    const sudoPassword = needsSudoPassword ? (decryptSecret(connection.server?.pass) || '') + '\n' : ''
+    const sudoPassword = needsSudoPassword
+      ? (decryptSecret(
+          connection.server?.pass,
+          connection.server ? secretContext.serverPass(connection.server.id) : undefined,
+        ) || '') + '\n'
+      : ''
     const result = await execSplit(connection.client, wrapCmd ? wrapCmd(cmd) : cmd, {
       input: sudoPassword + pass + '\n' + data,
       timeout,

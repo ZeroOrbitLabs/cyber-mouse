@@ -18,6 +18,7 @@ import { registerServerViews } from './server-views'
 import { registerSync } from './sync'
 import { registerTerminal } from './terminal'
 import { registerTunnels } from './tunnels'
+import { registerTransferConflicts } from './transfers/conflict'
 import { openSettings } from './settings/open-settings'
 import { registerShortcutsHelp } from './shortcuts'
 import { installShortcuts, onShortcut } from './shortcuts/keyboard'
@@ -25,6 +26,8 @@ import { installTabShortcuts } from './tabs/tab-shortcuts'
 
 export function registerFeatures(): void {
   api.on('toast', (message, error, ms) => toast(message, error, ms))
+  api.on('app:open-settings', () => void openSettings())
+  registerTransferConflicts()
   installShortcuts()
   installTabShortcuts()
   onShortcut(['settings'], () => void openSettings())
@@ -45,8 +48,5 @@ export function registerFeatures(): void {
   registerSshKeys()
   registerSavedPaths()
   registerSync()
-  // what the Mac App Store edition leaves out of its package (__MAS__ is a constant of the build)
-  if (!__MAS__) {
-    registerTunnels()
-        }
+  registerTunnels()
 }

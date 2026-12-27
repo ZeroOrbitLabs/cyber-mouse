@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { utils, type ParsedKey } from 'ssh2'
 import type { AuthorizedKey, KeyGeneration, LocalKey } from '@shared/ops/types'
+import { ensurePrivateDir } from '../../core/atomic-file'
 import { readList, writeList } from '../../core/persistent-list'
 import { shellQuote as quote } from '@shared/shell'
 
@@ -125,7 +126,7 @@ export class KeyStore {
     const { name, type = 'ed25519', passphrase = '', comment = '' } = options
     const secret = passphrase ? { passphrase, cipher: 'aes256-ctr', rounds: 32 } : {}
     const pair = await generateValidatedKeyPair(type, { bits: 4096, comment, ...secret })
-    fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 })
+    ensurePrivateDir(this.directory)
     const id = crypto.randomUUID()
     const file = path.join(this.directory, `id_${type}_${id}`)
     fs.writeFileSync(file, pair.private, { mode: 0o600, flag: 'wx' })
@@ -164,7 +165,7 @@ export class KeyStore {
   }
 
   private save(item: SavedKey, publicKey: string): DescribedKey {
-    fs.mkdirSync(this.directory, { recursive: true, mode: 0o700 })
+    ensurePrivateDir(this.directory)
     fs.writeFileSync(item.publicPath, publicKey + '\n', { mode: 0o644, flag: 'wx' })
     try {
       writeList(this.registry, [...this.saved(), item])

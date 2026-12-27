@@ -76,7 +76,7 @@ class FakeClient extends EventEmitter implements TunnelClient {
   forwardIn(_host: string, bindPort: number, cb: (e: Error | undefined, port: number) => void) {
     const server = net.createServer(socket => {
       socket.pause()
-      const info: TcpInfo = { destPort: portOf(server) }
+      const info: TcpInfo = { destPort: portOf(server), destIP: '127.0.0.1' }
       this.emit(
         'tcp connection',
         info,

@@ -42,9 +42,13 @@ describe('macOS local secret store', () => {
       const legacy = Buffer.from('enc:old-pass').toString('base64')
       expect(isLegacySecret(legacy)).toBe(true)
       expect(decryptSecret(legacy)).toBe('old-pass')
-      const migrated = encryptSecret('old-pass', 'unavailable')
-      expect(migrated.startsWith('cm2:')).toBe(true)
+      const migrated = encryptSecret('old-pass', 'unavailable', 'server:x:pass')
+      expect(migrated.startsWith('cm3:')).toBe(true)
       expect(isLegacySecret(migrated)).toBe(false)
+      expect(decryptSecret(migrated, 'server:x:pass')).toBe('old-pass')
+      // context-bound: the same blob in another record does not decrypt
+      expect(() => decryptSecret(migrated, 'server:y:pass')).toThrow()
+      expect(() => decryptSecret(migrated)).toThrow()
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }
@@ -52,7 +56,7 @@ describe('macOS local secret store', () => {
 })
 
 describe('v2.5.18 cm1 migration', () => {
-  it('decrypts a cm1 blob with the old key file and migrates to cm2', () => {
+  it('decrypts a cm1 blob with the old key file and migrates to context-bound cm3', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyber-mouse-secrets-'))
     try {
       const key = crypto.randomBytes(32)
@@ -64,11 +68,11 @@ describe('v2.5.18 cm1 migration', () => {
       initSecrets(dir, 'darwin')
       expect(isLegacySecret(cm1)).toBe(true)
       expect(decryptSecret(cm1)).toBe('cm1-pass')
-      const migrated = encryptSecret('cm1-pass', 'unavailable')
-      expect(migrated.startsWith('cm2:')).toBe(true)
+      const migrated = encryptSecret('cm1-pass', 'unavailable', 'server:x:pass')
+      expect(migrated.startsWith('cm3:')).toBe(true)
       expect(isLegacySecret(migrated)).toBe(false)
       initSecrets(dir, 'darwin')
-      expect(decryptSecret(migrated)).toBe('cm1-pass')
+      expect(decryptSecret(migrated, 'server:x:pass')).toBe('cm1-pass')
       // the old key file is kept: unmigrated cm1 blobs elsewhere still read
       expect(decryptSecret(cm1)).toBe('cm1-pass')
     } finally {

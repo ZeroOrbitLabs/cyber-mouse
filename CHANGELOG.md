@@ -2,6 +2,18 @@
 
 All notable changes to Cyber Mouse (this fork) are documented here.
 
+## 2.5.21 — 2026-12-27
+
+- **Fixed: encrypted age backup and Test connection work again.** Their IPC handlers were lost in an earlier removal; both are restored with closed guards (passphrase and scrypt/age parameter validation, payload caps, full validation before any write, atomic writes, imported trust/routing stripped). Test connection is a direct SSH+SFTP check with real cancellation, no bastion.
+- **Removed completely: ZIP import/export and importing servers from other clients**, including their UI, IPC channels, readers and the `adm-zip` dependency. The age backup is the only configuration transfer format.
+- **Fixed: configuration durability.** Writes are atomic (temp + fsync + rename); corrupt files are preserved/quarantined and reported, never silently deleted or reset; reseal writes only what needs it; settings, database logins, log favorites and sync pairs are sealed and atomic.
+- **Fixed: host-key pinning.** Editing a server keeps its pin; pins live on this machine only, a host/port change resets a pin only with explicit confirmation, and a fingerprint from a configuration folder or backup never suppresses the prompt.
+- **Fixed: biometric app lock fails closed** and is enforced in the main process (sensitive IPC refused while locked). It is a session/UI barrier, not protection against access to the unlocked macOS account.
+- **Fixed: shared-folder injection.** Item ids are validated with path containment, plaintext is refused after each store's one-time migration, and a legacy `servers.json` no longer overrides an existing folder. Sealing gives confidentiality, not freshness or authorship.
+- **Fixed: SSH/SFTP safety.** Removed server types are refused by the terminal too; the biometric gate cannot be bypassed via agent forwarding; transfer file modes are preserved; SFTP/exec calls time out; closing a tunnel mid-connect leaves no orphan session; strict post-quantum mode (off by default) never reuses a classical-kex session and has no classical fallback while on; Windows `cd` quoting, local recursive chmod symlink handling and archive extraction overwrite are fixed.
+- **Build/release:** CI runs format, lint, typecheck and tests before building, generates `SHA256SUMS.txt`, and publishes tag releases from the same artifacts; the key helper build is fatal and both architectures are verified inside the packaged universal app. macOS universal only, stable self-signed identity, no Apple Developer ID, not notarized. Dead Linux/Windows/MAS targets and scripts are removed.
+- Existing servers, keys and remembered passphrases are untouched. Remembered passphrases still persist until the explicit Forget action.
+
 ## 2.5.20 — 2026-12-20
 
 - **Weak-network SSH stability:** sessions now tolerate 90 seconds of silence (keepalive every 15s, 6 unanswered) instead of 45, and known-host handshakes get 30 seconds instead of 15. Timing only — no protocol, cipher or auth setting is forced, so this cannot lock anyone out; a truly dead peer is simply detected later.

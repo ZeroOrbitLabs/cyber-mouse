@@ -6,7 +6,10 @@ import type { LogFavorite, LogLine, LogSpec } from '@shared/ops/types'
 import * as kubeModel from '../../../shared/kube/kube'
 import * as logFormat from '../../../shared/logs/logs'
 import type { AppContext } from '../../core/app-context'
+import { quarantineFile, writeFileAtomicSync } from '../../core/atomic-file'
 import { handle } from '../../core/ipc'
+import { isItemId, readSealedTextInfo, sealText, type CodecSource } from '../../core/json-store'
+import type { SealedStoreRegistry } from '../../core/sealed-stores'
 import { sudoOf } from '../../core/privilege'
 import { quote, type CommandStream } from '../../core/shell'
 import { DOCKER_ID } from '../docker/docker-cli'
@@ -110,54 +113,171 @@ class LogStreams {
   }
 }
 
-/** Favorite searches: one JSON file in the configuration folder for every source. */
+function parseFavorites(text: string): LogFavorite[] {
+  const parsed: unknown = JSON.parse(text)
+  if (!Array.isArray(parsed) || parsed.some(f => !f || typeof f !== 'object')) throw new Error('invalid shape')
+  const items = parsed as LogFavorite[]
+  for (const item of items) if (!isItemId(item.id)) item.id = crypto.randomUUID()
+  return items
+}
+
+function validateFavoriteSource(source: LogFavorite['source'] | string): void {
+  if (source === undefined) return
+  // legacy favorites carried the source key as a plain string
+  if (typeof source === 'string') {
+    if (source.length > 200) throw new Error('invalid favorite')
+    return
+  }
+  if (!source || typeof source !== 'object' || Array.isArray(source)) throw new Error('invalid favorite')
+  for (const field of ['key', 'unit', 'path'] as const) {
+    const value = source[field]
+    if (value !== undefined && (typeof value !== 'string' || value.length > 4096)) throw new Error('invalid favorite')
+  }
+}
+
+function validateOptionalText(value: unknown): void {
+  if (value !== undefined && typeof value !== 'string') throw new Error('invalid favorite')
+}
+
+function validateLevel(level: string | undefined): void {
+  if (level !== undefined && !['all', 'info', 'warn', 'error'].includes(level)) throw new Error('invalid favorite')
+}
+
+function favoriteSource(source: LogFavorite['source'] | string): LogFavorite['source'] {
+  if (typeof source === 'string') return { key: source }
+  if (!source) return undefined
+  return { key: source.key, unit: source.unit, path: source.path }
+}
+
+function validateFavorite(favorite: Partial<LogFavorite>): string {
+  if (!favorite || typeof favorite !== 'object' || Array.isArray(favorite)) throw new Error('invalid favorite')
+  for (const value of [favorite.name, favorite.text, favorite.level]) validateOptionalText(value)
+  validateLevel(favorite.level)
+  validateFavoriteSource(favorite.source)
+  const text = String(favorite.text || '')
+  const tooLong =
+    text.length > 2000 || String(favorite.name || '').length > 200 || String(favorite.level || '').length > 50
+  if (tooLong) throw new Error('favorite search too long')
+  return text
+}
+
+/** Favorite searches: one sealed, atomically written JSON file in the configuration folder. */
 export class LogFavorites {
   private items: LogFavorite[] = []
+  /** the file could not be read: it is preserved and saving is refused */
+  loadError: Error | null = null
 
-  constructor(private readonly root: () => string) {}
+  private readonly trial: boolean
+  private readonly isCustom: () => boolean
+
+  constructor(
+    private readonly root: () => string,
+    private readonly codec?: CodecSource,
+    private readonly registry?: SealedStoreRegistry,
+    options: { trial?: boolean; isCustom?: () => boolean } = {},
+  ) {
+    this.trial = options.trial ?? false
+    this.isCustom = options.isCustom ?? (() => false)
+  }
 
   private get file(): string {
     return path.join(this.root(), 'log-favorites.json')
   }
 
   load(): void {
-    try {
-      this.items = JSON.parse(fs.readFileSync(this.file, 'utf8')) as LogFavorite[]
-    } catch {
+    this.loadError = null
+    if (!fs.existsSync(this.file)) {
       this.items = []
+      return
+    }
+    try {
+      const { text, sealed } = readSealedTextInfo(
+        this.file,
+        this.codec,
+        'log-favorites.json',
+        (!this.isCustom() && this.registry?.allowsPlaintext('log-favorites')) ?? false,
+      )
+      this.items = parseFavorites(text)
+      if (!sealed && this.codec?.() && !this.trial) {
+        this.save()
+        this.registry?.markMigrated('log-favorites')
+      }
+    } catch (error) {
+      this.items = []
+      this.loadError = new Error(
+        `Log favorites file is corrupt or unreadable and was preserved untouched: ${this.file} (${(error as Error).message})`,
+      )
+      console.error(this.loadError.message)
     }
   }
 
   list(): LogFavorite[] {
+    if (this.loadError) throw this.loadError
     return this.items
   }
 
   add(favorite: Partial<LogFavorite>): LogFavorite[] {
-    const text = String(favorite.text || '')
-    this.items.push({
-      id: crypto.randomUUID(),
-      name: String(favorite.name || favorite.text || 'Log').slice(0, 60),
-      source: favorite.source,
-      text,
-      level: favorite.level || 'all',
-    } as LogFavorite)
-    return this.save()
+    if (this.loadError) throw this.loadError
+    const text = validateFavorite(favorite)
+    if (this.items.length >= 500) throw new Error('too many favorite searches')
+    const before = this.items
+    this.items = [
+      ...before,
+      {
+        id: crypto.randomUUID(),
+        name: String(favorite.name || favorite.text || 'Log').slice(0, 60),
+        source: favoriteSource(favorite.source),
+        text,
+        level: favorite.level || 'all',
+      } as LogFavorite,
+    ]
+    try {
+      return this.save()
+    } catch (error) {
+      this.items = before
+      throw error
+    }
   }
 
   remove(id: string): LogFavorite[] {
+    if (this.loadError) throw this.loadError
+    const before = this.items
     this.items = this.items.filter(f => f.id !== id)
-    return this.save()
+    try {
+      return this.save()
+    } catch (error) {
+      this.items = before
+      throw error
+    }
+  }
+
+  /** Replaces all favorites (encrypted-backup import). */
+  replaceAll(items: LogFavorite[]): void {
+    if (this.loadError && fs.existsSync(this.file)) {
+      const quarantined = quarantineFile(this.file)
+      console.error(`Unreadable log favorites preserved at ${quarantined} before restore`)
+    }
+    const before = this.items
+    this.items = items
+    this.loadError = null
+    try {
+      this.save()
+      if (this.codec?.()) this.registry?.markMigrated('log-favorites')
+    } catch (error) {
+      this.items = before
+      throw error
+    }
   }
 
   private save(): LogFavorite[] {
-    fs.writeFileSync(this.file, JSON.stringify(this.items, null, 2))
+    writeFileAtomicSync(this.file, sealText(JSON.stringify(this.items, null, 2), this.codec, 'log-favorites.json'))
     return this.items
   }
 }
 
 export function registerLogs(ctx: AppContext): LogFavorites {
   const streams = new LogStreams(ctx)
-  const favorites = new LogFavorites(() => ctx.settings.configRoot)
+  const favorites = ctx.logFavorites
   handle('log:start', (connId, spec) => streams.start(ctx.connections.shell(connId), spec as Spec))
   handle('log:stop', id => streams.stop(id))
   handle('favs:list', () => favorites.list())

@@ -1,6 +1,7 @@
 // What the user does with a server or a group from the sidebar: the context menus and their dialogs.
 import type { Group, PublicServer } from '@shared/servers/types'
 import { t } from '../../i18n'
+import { api } from '../../services/api'
 import { confirmChoice } from '../../ui/dialogs/ask'
 import { formDialog } from '../../ui/dialogs/form'
 import type { MenuEntry } from '../../ui/menu/menu'
@@ -70,9 +71,7 @@ export function serverMenu(server: PublicServer): MenuEntry[] {
   const servers = useServers()
   const local = !server.teamId && !server.vaultId
   const shell: MenuEntry[] = isShell(server)
-    ? [
-        { label: t('srv.ssh'), icon: 'terminal', run: () => serverHooks.open(server, { terminal: true }) },
-      ]
+    ? [{ label: t('srv.ssh'), icon: 'terminal', run: () => serverHooks.open(server, { terminal: true }) }]
     : []
   const movable = canManage(server) && servers.groupsBeside(server).length > 0
   return [
@@ -89,6 +88,15 @@ export function serverMenu(server: PublicServer): MenuEntry[] {
         ]
       : []),
     ...(movable ? [{ label: t('f.group'), icon: 'folder', children: () => groupSubmenu(server) }] : []),
+    ...(local
+      ? [
+          {
+            label: t('hostkey.forget'),
+            icon: 'shield',
+            run: () => void api.invoke('bastions:forget-trust', server.id, undefined).catch(toastError),
+          },
+        ]
+      : []),
     '-',
     ...editEntries(server),
   ]

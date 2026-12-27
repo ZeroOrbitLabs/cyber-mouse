@@ -9,6 +9,7 @@ import {
   type Settings,
   type SettingsPatch,
 } from '@shared/settings/types'
+import { quarantineFile, writeFileAtomicSync } from './atomic-file'
 import { isLanguage } from './i18n'
 
 const MIN_FONT = 9
@@ -33,7 +34,7 @@ function launchOf(value: Partial<LaunchPreferences>): LaunchPreferences {
 }
 
 /** A folder typed in the settings: an absolute path without control characters, or '' for the default one. */
-const isFolderPath = (value: unknown): value is string =>
+export const isFolderPath = (value: unknown): value is string =>
   typeof value === 'string' &&
   value.length <= 1024 &&
   ![...value].some(c => c.charCodeAt(0) < 0x20) &&
@@ -54,8 +55,37 @@ function mergeServerLaunch(
   return Object.fromEntries(all)
 }
 
+/** defaultEditor: 'internal', 'system', an application name, or an absolute app path. */
+export function isValidDefaultEditor(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const editor = value.trim()
+  if (!editor || editor.length > 512) return false
+  if ([...editor].some(c => c.charCodeAt(0) < 0x20)) return false
+  if (/[;&|$`\\]/.test(editor)) return false
+  if (editor === 'internal' || editor === 'system') return true
+  if (path.isAbsolute(editor)) return true
+  return /^[\w .+\-()]+$/.test(editor)
+}
+
+const BOOLEAN_KEYS = [
+  'editorWrap',
+  'editorMinimap',
+  'restoreConnections',
+  'showLocalPane',
+  'autoTerminal',
+  'termLog',
+  'termPredictiveEcho',
+  'notifyLongTasks',
+  'biometricLock',
+  'strictPostQuantumKex',
+  'keepPassphrasesAfterSleep',
+  'autoDownload',
+] as const
+
 export class SettingsStore {
   private value: Settings = { ...DEFAULT_SETTINGS }
+  /** settings.json exists but cannot be read: preserved, defaults never written over it */
+  loadError: Error | null = null
 
   constructor(
     private readonly userData: string,
@@ -96,21 +126,62 @@ export class SettingsStore {
   }
 
   load(systemLanguage: string): Settings {
-    this.value = { ...DEFAULT_SETTINGS, lang: isLanguage(systemLanguage) ? systemLanguage : 'en' }
+    this.value = { ...DEFAULT_SETTINGS, lang: isLanguage(systemLanguage) ? systemLanguage : 'en', serverLaunch: {} }
+    this.loadError = null
+    let raw: unknown
     try {
-      Object.assign(this.value, JSON.parse(fs.readFileSync(this.file, 'utf8')))
-    } catch {
-      // first launch, or an unreadable file: the defaults
+      raw = JSON.parse(fs.readFileSync(this.file, 'utf8'))
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        // corrupt settings must not silently reset security preferences
+        // (biometricLock, strictPostQuantumKex, configPath) by being
+        // overwritten with defaults: preserve the file, report, and only
+        // quarantine it when the user explicitly saves new settings.
+        this.loadError = error as Error
+        console.error('Settings file is corrupt and was preserved untouched:', this.file, error)
+      }
+    }
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) this.sanitize(raw as Record<string, unknown>)
+    else if (raw !== undefined) {
+      this.loadError = new Error('settings.json has an invalid shape')
+      console.error('Settings file has an invalid shape and was preserved untouched:', this.file)
     }
     if (this.isMas) Object.assign(this.value, { configPath: '', autoDownload: false, termLogDir: '' })
-    // 2.5.14: the slow-network accelerator is gone; drop its saved flag
-    delete (this.value as unknown as Record<string, unknown>).slowNetwork
-    // 2.5.14: remembered passphrases are permanent across app close, logout,
-    // restart, and update; an old opt-out must not resurrect the bug.
     this.value.keepPassphrasesAfterSleep = true
-    if (!this.value.defaultEditor) this.value.defaultEditor = 'internal'
+    if (!isValidDefaultEditor(this.value.defaultEditor)) this.value.defaultEditor = 'internal'
     this.migrateEditor()
     return this.value
+  }
+
+  /** Only known, correctly typed fields are taken from the file. */
+  private sanitize(raw: Record<string, unknown>): void {
+    const s = this.value
+    if (isLanguage(raw.lang)) s.lang = raw.lang
+    if (typeof raw.theme === 'string' && raw.theme.length <= 64) s.theme = raw.theme
+    if (isFolderPath(raw.configPath)) s.configPath = raw.configPath.trim()
+    if (isValidDefaultEditor(raw.defaultEditor)) s.defaultEditor = raw.defaultEditor.trim()
+    for (const key of BOOLEAN_KEYS) if (typeof raw[key] === 'boolean') s[key] = raw[key] as never
+    this.sanitizeNumbers(raw)
+    if (isFolderPath(raw.termLogDir)) s.termLogDir = raw.termLogDir.trim()
+    this.sanitizeLaunch(raw)
+  }
+
+  private sanitizeLaunch(raw: Record<string, unknown>): void {
+    const s = this.value
+    if (isActionRef(raw.startAction)) s.startAction = raw.startAction
+    if (isActionRef(raw.termAction)) s.termAction = raw.termAction
+    if (raw.serverLaunch && typeof raw.serverLaunch === 'object' && !Array.isArray(raw.serverLaunch))
+      s.serverLaunch = mergeServerLaunch({}, raw.serverLaunch as Record<string, LaunchPreferences | null>)
+    if (typeof raw.lastVersion === 'string') s.lastVersion = raw.lastVersion.slice(0, 64)
+    if (typeof raw.installedOn === 'string') s.installedOn = raw.installedOn.slice(0, 64)
+    if (typeof raw.editorMigrated === 'boolean') s.editorMigrated = raw.editorMigrated
+  }
+
+  private sanitizeNumbers(raw: Record<string, unknown>): void {
+    const s = this.value
+    if (inRange(raw.editorFontSize, MIN_FONT, MAX_FONT)) s.editorFontSize = raw.editorFontSize
+    if (inRange(raw.maxTransfers, 1, 10)) s.maxTransfers = raw.maxTransfers
+    if (inRange(raw.termScrollback, MIN_SCROLLBACK, MAX_SCROLLBACK)) s.termScrollback = raw.termScrollback
   }
 
   /** 1.13: files open in the built-in editor, except for people who had picked an application of their own. */
@@ -118,11 +189,16 @@ export class SettingsStore {
     if (this.value.editorMigrated) return
     if (this.value.defaultEditor === 'system') this.value.defaultEditor = 'internal'
     this.value.editorMigrated = true
-    if (fs.existsSync(this.file)) this.trySave()
+    if (fs.existsSync(this.file) && !this.loadError) this.trySave()
   }
 
   save(): void {
-    fs.writeFileSync(this.file, JSON.stringify(this.value, null, 2))
+    if (this.loadError && fs.existsSync(this.file)) {
+      const quarantined = quarantineFile(this.file)
+      console.error(`Corrupt settings preserved at ${quarantined} before saving new settings`)
+      this.loadError = null
+    }
+    writeFileAtomicSync(this.file, JSON.stringify(this.value, null, 2))
   }
 
   trySave(): void {
@@ -133,6 +209,37 @@ export class SettingsStore {
     }
   }
 
+  /** A deep copy for rollback when a settings change fails partway. */
+  snapshot(): Settings {
+    return JSON.parse(JSON.stringify(this.value)) as Settings
+  }
+
+  restore(snapshot: Settings): void {
+    this.value = JSON.parse(JSON.stringify(snapshot)) as Settings
+  }
+
+  /** Drops per-server launch preferences of a deleted server. */
+  forgetServer(serverId: string): boolean {
+    if (!(serverId in this.value.serverLaunch)) return false
+    const next = { ...this.value.serverLaunch }
+    Reflect.deleteProperty(next, serverId)
+    this.value.serverLaunch = next
+    return true
+  }
+
+  /** Remaps serverLaunch keys after legacy id remapping. */
+  remapServerIds(remapped: Map<string, string>): boolean {
+    let changed = false
+    const next: Record<string, LaunchPreferences> = {}
+    for (const [id, prefs] of Object.entries(this.value.serverLaunch)) {
+      const mapped = remapped.get(id)
+      if (mapped) changed = true
+      next[mapped ?? id] = prefs
+    }
+    if (changed) this.value.serverLaunch = next
+    return changed
+  }
+
   assign(values: Partial<Settings>): void {
     Object.assign(this.value, values)
   }
@@ -141,8 +248,11 @@ export class SettingsStore {
   applyPatch(patch: SettingsPatch): void {
     const s = this.value
     if (isLanguage(patch.lang)) s.lang = patch.lang
-    if (typeof patch.theme === 'string') s.theme = patch.theme
-    if (typeof patch.defaultEditor === 'string') s.defaultEditor = patch.defaultEditor.trim() || 'internal'
+    if (typeof patch.theme === 'string' && patch.theme.length <= 64) s.theme = patch.theme
+    if (patch.defaultEditor !== undefined) {
+      if (!isValidDefaultEditor(patch.defaultEditor)) throw new Error('invalid_default_editor')
+      s.defaultEditor = patch.defaultEditor.trim()
+    }
     this.applyBooleans(patch)
     if (inRange(patch.editorFontSize, MIN_FONT, MAX_FONT)) s.editorFontSize = patch.editorFontSize
     if (inRange(patch.maxTransfers, 1, 10)) s.maxTransfers = patch.maxTransfers

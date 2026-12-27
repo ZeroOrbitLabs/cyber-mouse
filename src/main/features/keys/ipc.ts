@@ -8,6 +8,7 @@ import type { AuthorizedKey, LocalKey, PrivateKeyInfo } from '@shared/ops/types'
 import type { AppContext } from '../../core/app-context'
 import { handle } from '../../core/ipc'
 import { call, exec } from '../../core/shell'
+import { clearSecretCaches } from '../../core/secrets'
 import { UNSUPPORTED_KEY_TYPE } from '../../core/ssh-connector'
 import { stat } from '../files/sftp'
 import * as localSshKeys from './local-ssh-keys'
@@ -138,7 +139,9 @@ function registerServerKeys(ctx: AppContext, store: KeyStore, passphrases: Passp
   handle('keys:forget-passphrases', () => {
     // Clear memory first: if the store forget throws, persistInMemory must
     // never re-save forgotten passphrases above the tombstone generation.
+    // The decrypted-secret cache goes too, and unlink failures surface.
     ctx.ssh.passphrases.clear()
+    clearSecretCaches()
     passphrases.forgetAll()
   })
 }

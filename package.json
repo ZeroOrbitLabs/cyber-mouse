@@ -1,13 +1,12 @@
 {
   "name": "cyber-mouse",
   "productName": "Cyber Mouse",
-  "version": "2.5.20",
+  "version": "2.5.21",
   "description": "A modern terminal and server-health dashboard for your SSH servers (macOS universal).",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "build:mas": "CYBERDOG_EDITION=mas electron-vite build && node build/mas-check.js",
     "start": "electron-vite preview",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test",
     "lint": "eslint .",
@@ -23,19 +22,15 @@
     "icons": "electron build/make-icons.js",
     "changelog": "node tools/build-changelog.js",
     "version": "node tools/build-changelog.js",
-    "dist": "electron-vite build && electron-builder --publish never",
-    "dist:mac": "electron-vite build && electron-builder --mac --publish never",
-    "dist:win": "electron-vite build && electron-builder --win --publish never",
-    "dist:linux": "electron-vite build && electron-builder --linux --publish never",
-    "dist:mas": "npm run build:mas && electron-builder --mac mas --universal --publish never --config build/electron-builder.mas.js",
-    "dist:mac:signed": "electron-vite build && electron-builder --mac --publish never -c.mac.identity=\"Alexis PICARD (C68LA5KQ8J)\" -c.mac.hardenedRuntime=true -c.mac.gatekeeperAssess=false -c.mac.notarize=true -c.mac.entitlements=build/entitlements.mac.plist -c.mac.entitlementsInherit=build/entitlements.mac.plist",
+    "dist": "npm run dist:mac:universal",
+    "dist:mac": "npm run dist:mac:universal",
     "dist:mac:universal": "electron-vite build && electron-builder --mac --universal --publish never",
     "release:checksums": "node tools/release-checksums.js"
   },
   "build": {
     "appId": "online.zero-orbit.cyber-mouse",
     "productName": "Cyber Mouse",
-    "copyright": "Copyright \u00a9 pickywawa",
+    "copyright": "Copyright © pickywawa",
     "artifactName": "CyberMouse-${version}-${os}-${arch}.${ext}",
     "npmRebuild": false,
     "files": [
@@ -78,89 +73,16 @@
         }
       ]
     },
-    "linux": {
-      "icon": "build/icon.png",
-      "category": "Development",
-      "synopsis": "SFTP explorer, terminal and server-health dashboard",
-      "maintainer": "pickywawa <44199439+pickywawa@users.noreply.github.com>",
-      "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "deb",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
     "dmg": {
       "title": "Cyber Mouse ${version}"
     },
-    "win": {
-      "icon": "build/icon.ico",
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        },
-        {
-          "target": "portable",
-          "arch": [
-            "x64"
-          ]
-        }
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true,
-      "perMachine": false,
-      "artifactName": "Cyberdog-Setup-${version}-${arch}.${ext}"
-    },
-    "portable": {
-      "artifactName": "Cyberdog-${version}-portable-${arch}.${ext}"
-    },
     "asarUnpack": [
-      "resources/*.ps1",
       "**/node_modules/node-pty/**"
-    ],
-    "protocols": [
-      {
-        "name": "Cyberdog invitation",
-        "schemes": [
-          "cyberdog"
-        ]
-      }
-    ],
-    "mas": {
-      "type": "distribution",
-      "entitlements": "build/entitlements.mas.plist",
-      "entitlementsInherit": "build/entitlements.mas.inherit.plist",
-      "provisioningProfile": "build/embedded.provisionprofile",
-      "hardenedRuntime": false,
-      "identity": "Alexis PICARD (C68LA5KQ8J)",
-      "extendInfo": {
-        "ElectronTeamID": "C68LA5KQ8J"
-      },
-      "files": [
-        "!**/node_modules/cpu-features/**",
-        "!**/node_modules/ssh2/lib/protocol/crypto/build/**"
-      ],
-      "artifactName": "Cyberdog-${version}-mas.${ext}"
-    }
+    ]
   },
   "dependencies": {
     "@noble/post-quantum": "^0.7.1",
-    "@xmldom/xmldom": "^0.8.15",
     "@xterm/addon-search": "^0.16.0",
-    "adm-zip": "^0.6.1",
     "age-encryption": "^0.3.1",
     "bcrypt-pbkdf": "^1.0.2",
     "js-yaml": "^4.3.2",

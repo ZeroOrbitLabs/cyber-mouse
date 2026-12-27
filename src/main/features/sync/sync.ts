@@ -24,6 +24,7 @@ export interface Scanned {
   dir: boolean
   size: number
   mtime: number
+  mode?: number
 }
 /** relative path -> what is there */
 export type Scan = Map<string, Scanned>
@@ -100,37 +101,66 @@ interface ScanOptions {
  * Everything under root (or under root/rel): Map rel -> { dir, size, mtime }. Links to folders are not followed
  * (nothing outside the pair is touched), links on the server are left alone. A missing root gives an empty map.
  */
+const MAX_SCAN_DEPTH = 64
+const MAX_SCAN_ENTRIES = 200000
+
+/** An entry name from a listing must be one plain segment: a hostile server
+ * answering "../../x" must not steer sync writes/deletes outside the pair root. */
+export function assertSafeEntryName(name: string): void {
+  // a backslash is a separator only on Windows; elsewhere it is a legal name
+  const unsafe = process.platform === 'win32' ? /[/\\\0]/ : /[/\0]/
+  if (!name || name === '.' || name === '..' || unsafe.test(name))
+    throw new Error('unsafe entry name in folder listing')
+}
+
+/** A relative sync path (from a scan or a stored snapshot) stays inside the root. */
+export function assertSafeRel(rel: string): void {
+  if (!rel) return
+  for (const part of rel.split('/')) assertSafeEntryName(part)
+}
+
 export async function scan(
   side: ScanSide,
   root: string,
   exclude: Exclude = () => false,
   { rel = '', check = () => {} }: ScanOptions = {},
 ): Promise<Scan> {
+  assertSafeRel(rel)
   const out: Scan = new Map()
   const start = await side.info(join(side, root, rel))
   if (!start) return out
   if (!start.isDirectory) {
-    if (rel) out.set(rel, { dir: false, size: start.size, mtime: start.mtime })
+    if (rel) out.set(rel, { dir: false, size: start.size, mtime: start.mtime, mode: start.mode })
     return out
   }
-  if (rel) out.set(rel, { ...DIR })
-  const walk = async (r: string): Promise<void> => {
+  if (rel) out.set(rel, { ...DIR, mode: start.mode })
+  const budget = { left: MAX_SCAN_ENTRIES }
+  const walk = async (r: string, depth: number): Promise<void> => {
     check()
-    for (const e of await side.entries(join(side, root, r))) {
+    if (depth > MAX_SCAN_DEPTH) throw new Error('Folder nesting too deep to synchronize')
+    const entries = await side.entries(join(side, root, r))
+    budget.left -= entries.length
+    if (budget.left < 0) throw new Error('Too many entries to synchronize')
+    for (const e of entries) {
+      assertSafeEntryName(e.name)
       const child = relJoin(r, e.name)
       if (exclude(child) || e.isLink) continue
-      out.set(child, e.isDirectory ? { ...DIR } : { dir: false, size: e.size ?? 0, mtime: e.mtime ?? 0 })
-      if (e.isDirectory) await walk(child)
+      out.set(
+        child,
+        e.isDirectory ? { ...DIR, mode: e.mode } : { dir: false, size: e.size ?? 0, mtime: e.mtime ?? 0, mode: e.mode },
+      )
+      if (e.isDirectory) await walk(child, depth + 1)
     }
   }
-  await walk(rel)
+  await walk(rel, 0)
   return out
 }
 
 const sameAs = (x: Scanned | undefined, pair: FileState | undefined, slack: number): boolean =>
   !!x && !!pair && x.size === pair[0] && Math.abs((x.mtime || 0) - (pair[1] || 0)) <= slack
 const fileState = (x: Scanned): FileState => [x.size, x.mtime]
-const info = (x: Scanned): SyncSide => (x.dir ? { dir: true } : { size: x.size, mtime: x.mtime })
+const info = (x: Scanned): SyncSide =>
+  x.dir ? { dir: true, mode: x.mode } : { size: x.size, mtime: x.mtime, mode: x.mode }
 
 /** what the comparison of one path found */
 interface Verdict {
@@ -231,6 +261,7 @@ export function plan(items: SyncChange[], localRoot: string, remoteRoot: string)
     deletes.push({ op: 'delete', rel: it.rel, source: '', target, directory, size: 0 })
   }
   for (const it of items) {
+    assertSafeRel(it.rel)
     if (it.kind === 'delete') {
       del(it, !!it.dir)
       continue
@@ -238,8 +269,17 @@ export function plan(items: SyncChange[], localRoot: string, remoteRoot: string)
     if (it.kind === 'conflict' && it.remote && it.local && !!it.remote.dir !== !!it.local.dir) del(it, !!it.remote.dir)
     const source = localPath(localRoot, it.rel)
     const target = remotePath(remoteRoot, it.rel)
-    if (it.dir) dirs.push({ rel: it.rel, source, target, directory: true })
-    else files.push({ rel: it.rel, source, target, size: it.local?.size, mtime: it.local?.mtime, sync: true })
+    if (it.dir) dirs.push({ rel: it.rel, source, target, directory: true, mode: it.local?.mode })
+    else
+      files.push({
+        rel: it.rel,
+        source,
+        target,
+        size: it.local?.size,
+        mtime: it.local?.mtime,
+        mode: it.local?.mode,
+        sync: true,
+      })
   }
   deletes.sort((a, b) => depth(b) - depth(a))
   dirs.sort((a, b) => depth(a) - depth(b))
@@ -320,7 +360,7 @@ function changedUnder(w: Walk, rel: string): void {
     w.seen.add(r)
     const S = w.snapshot[r]
     if (L.dir) {
-      if (!S?.d) w.items.push({ rel: r, kind: 'add', dir: true, local: { dir: true }, checked: true })
+      if (!S?.d) w.items.push({ rel: r, kind: 'add', dir: true, local: { dir: true, mode: L.mode }, checked: true })
       continue
     }
     if (!S?.l || !sameAs(L, S.l, 1))

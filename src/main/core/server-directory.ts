@@ -4,7 +4,7 @@ import type { PublicServer, StoredServer } from '@shared/servers/types'
 import type { ConfigState } from './config-state'
 import type { WorkspaceExtension } from './extension'
 import type { Translate } from './i18n'
-import { decryptSecret } from './secrets'
+import { decryptSecret, secretContext } from './secrets'
 
 /** The fields copied as they are; anything else a server holds (secrets, extension data) stays in this process. */
 const PUBLIC_FIELDS = [
@@ -89,6 +89,6 @@ export class ServerDirectory {
 
   /** The saved password of a server, decrypted. */
   password(server: StoredServer): string | undefined {
-    return decryptSecret(server.pass)
+    return decryptSecret(server.pass, secretContext.serverPass(server.id))
   }
 }

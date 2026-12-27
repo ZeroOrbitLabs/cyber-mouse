@@ -1,5 +1,5 @@
 // Terminal logs: what a terminal displays becomes readable text (log-text.ts), written to one file per session that the
-// window reads from where it stopped (session-logs.ts).
+// (session-logs.ts).
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -53,16 +53,13 @@ describe('log text', () => {
 
 describe('log files', () => {
   let dir: string
-  let changed: string[]
   let logs: TerminalLogs
   const server = { name: 'Web prod / eu', host: 'web.example.com', user: 'deploy' }
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cyberdog-logs-'))
-    changed = []
     logs = new TerminalLogs(
       () => dir,
-      file => changed.push(file),
       () => new Date(2026, 11, 7, 14, 32, 5),
     )
   })
@@ -89,30 +86,39 @@ describe('log files', () => {
     if (process.platform !== 'win32') expect(fs.statSync(first).mode & 0o777).toBe(0o600)
   })
 
-  it('writes the clean text and is read from where the window stopped', async () => {
+  it('writes the clean text to the log file', async () => {
     const file = logs.start('t1', server)
-    logs.watch(file)
     logs.write('t1', '\x1b[32m$\x1b[0m uptime\r\n 14:32 up 3 days\r\n')
-    await vi.waitFor(() => expect(changed).toContain(file))
-    const first = await logs.read(file, 0)
-    expect(first.reset).toBe(true)
-    expect(first.text).toMatch(/^# Cyber Mouse · deploy@web\.example\.com · .+\n\n\$ uptime\n 14:32 up 3 days\n$/)
     logs.write('t1', '$ exit')
     logs.stop('t1')
     await written(file, '$ exit')
-    const next = await logs.read(file, first.size)
-    expect(next).toEqual({ text: '$ exit\n', size: first.size + 7, reset: false })
+    expect(fs.readFileSync(file, 'utf8')).toMatch(
+      /^# Cyber Mouse · deploy@web\.example\.com · .+\n\n\$ uptime\n 14:32 up 3 days\n\$ exit\n$/,
+    )
     expect(logs.fileOf('t1')).toBeNull()
   })
 
-  it('reads the whole file again when it shrank', async () => {
+  it('tightens an existing open log folder and resolves a symlinked one', () => {
+    if (process.platform === 'win32') return
+    fs.chmodSync(dir, 0o755)
     const file = logs.start('t1', server)
-    logs.write('t1', 'old line\r\n')
+    expect(fs.statSync(dir).mode & 0o777).toBe(0o700)
+    expect(path.dirname(file)).toBe(fs.realpathSync(dir))
     logs.stop('t1')
-    await written(file, 'old line')
-    const { size } = await logs.read(file, 0)
-    fs.writeFileSync(file, 'new\n')
-    expect(await logs.read(file, size)).toEqual({ text: 'new\n', size: 4, reset: true })
+    const link = path.join(os.tmpdir(), `cyberdog-logs-link-${process.pid}`)
+    fs.rmSync(link, { force: true })
+    fs.symlinkSync(dir, link)
+    try {
+      const linked = new TerminalLogs(
+        () => link,
+        () => new Date(2026, 11, 7, 14, 32, 6),
+      )
+      const viaLink = linked.start('t2', server)
+      expect(path.dirname(viaLink)).toBe(fs.realpathSync(dir))
+      linked.stopAll()
+    } finally {
+      fs.rmSync(link, { force: true })
+    }
   })
 
   it('prunes logs past the retention age, keeping recent and non-log files', () => {
@@ -132,15 +138,5 @@ describe('log files', () => {
     expect(fs.existsSync(recent)).toBe(true)
     expect(fs.existsSync(keep)).toBe(true)
     expect(fs.existsSync(foreign)).toBe(true) // not a generated terminal log name
-  })
-
-  it.each([
-    ['a file outside the folder', () => path.join(os.tmpdir(), 'other.log')],
-    ['a file that is not a log', () => path.join(dir, 'notes.txt')],
-    ['a path climbing out of the folder', () => path.join(dir, '..', 'x.log')],
-    ['no path', () => 42],
-  ])('refuses to read %s', async (_label, file) => {
-    await expect(logs.read(file(), 0)).rejects.toThrow('invalid')
-    expect(() => logs.watch(file())).toThrow('invalid')
   })
 })

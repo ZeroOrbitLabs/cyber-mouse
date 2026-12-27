@@ -1,6 +1,5 @@
 <script setup lang="ts">
-// SSH authentication: a password (kept in this computer's secure storage) or a key file; on a shared server, the
-// choice to keep the credential synchronized with the team.
+// SSH authentication: a password (kept in this computer's secure storage) or a key file.
 import { computed } from 'vue'
 import AppIcon from '../../ui/AppIcon.vue'
 import IconField from '../../ui/settings/IconField.vue'
@@ -9,9 +8,7 @@ import { injectServerEditor } from './use-server-editor'
 
 const { state, keys } = injectServerEditor()
 
-const synced = computed(() => !!state.teamId && state.syncCredentials)
 const note = computed(() => {
-  if (synced.value) return editorText('syncNote')
   return state.passLocked && state.authMode === 'password' ? editorText('stored') : editorText('localSecret')
 })
 
@@ -80,10 +77,6 @@ function changePassword(): void {
       <span><AppIcon :name="keys.status.value.warn ? 'lock' : 'check'" /></span
       ><span>{{ keys.status.value.text }}</span>
     </small>
-    <label v-if="state.teamId" class="credential-sync">
-      <input v-model="state.syncCredentials" type="checkbox" name="syncCredentials" />
-      <span>{{ editorText('sync') }}</span>
-    </label>
     <small class="field-note credential-note">
       <span><AppIcon name="lock" /></span><span>{{ note }}</span>
     </small>

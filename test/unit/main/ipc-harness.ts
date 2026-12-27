@@ -120,6 +120,7 @@ export function fakeServer(): Server {
         close: () => child.kill(),
         signal: () => child.kill('SIGTERM'),
       })
+      child.stdin.on('error', () => {}) // EPIPE when the stub exits before reading sudo input
       child.stdout.on('data', data => stream.emit('data', data))
       child.on('close', code => stream.emit('close', code))
       callback(undefined, stream)

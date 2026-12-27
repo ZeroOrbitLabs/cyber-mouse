@@ -8,10 +8,11 @@ and extra colour themes (below).
 ## What changed (keep this list current; it is the whole diff)
 
 - `src/main/features/keys/passphrase-store.ts` (new): stores passphrases in
-  `userData/key-passphrases.json`, each value encrypted with Electron
-  `safeStorage` (macOS Keychain) via the existing `core/secrets` helpers,
-  file mode 600, atomic rename. Refuses to store when the keychain is
-  unavailable — nothing is ever written in clear.
+  `userData/key-passphrases.json` as one blob encrypted via `core/secrets`
+  (on macOS: ML-KEM-768+X25519 hybrid, private identity in a mode-600 local
+  file `userData/secret-identity.json` — NOT the login Keychain; see
+  `core/secrets.ts` for why), file mode 600, atomic rename. Nothing is ever
+  written in clear.
 - `src/main/features/keys/ipc.ts`: on startup, stored passphrases are loaded
   into the session map; `keys:unlock` takes an optional `remember` flag and
   persists after a successful unlock; new `keys:forget-passphrases` handler
@@ -31,13 +32,21 @@ and extra colour themes (below).
   actions, groups, saved paths) is sealed at rest. ML-KEM is a KEM, not a
   cipher, so this is KEM-DEM: ML-KEM-1024 + X25519 shared secrets combined
   with HKDF-SHA-512, AES-256-GCM per file, AAD bound to the file's place.
-  Identity private keys are wrapped by the OS keychain in
-  `userData/config-identity.json` (mode 600); no keychain (or Linux
-  `basic_text`) means no sealing and legacy plaintext. A custom/shared
-  config folder stays plaintext so other machines can read it (sealed files
-  copied there open here and rewrite plain). Sealed files that cannot be
-  opened fail closed: load error is shown and saving is blocked, never a
-  silent skip/overwrite. Plaintext files are re-sealed on the first load.
+  Identity private keys are wrapped by the secret store in
+  `userData/config-identity.json` (mode 600; on macOS the wrapping identity
+  is the mode-600 local file above, not the Keychain). Secrets use
+  ML-KEM-768+X25519, the configuration codec ML-KEM-1024+X25519; secret
+  blobs are context-bound (`cm3:`) to the server/field they belong to.
+  No keychain (or Linux `basic_text`) means no sealing and legacy plaintext
+  with a persistent banner; but if a keychain is available and identity
+  creation fails, sealing fails closed instead of downgrading to plaintext.
+  A custom/shared config folder is sealed too. Plaintext is accepted only
+  during each store's one-time migration (registry in userData); afterwards
+  plaintext files in the folder are refused, so a folder writer cannot
+  inject records. Sealed files that cannot be opened fail closed: load
+  error is shown and saving is blocked, never a silent skip/overwrite;
+  corrupt files are preserved/quarantined, never deleted. All config writes
+  are atomic (temp+fsync+rename); reseal writes only stores that need it.
   **Do not downgrade** to a build without sealing: sealed `.json` files
   would be misread and deleted by older code.
 - Sandbox/IPC: `app.enableSandbox()`, hardened `webPreferences`
@@ -67,11 +76,12 @@ and extra colour themes (below).
   SFTP download traversal and symlink escape refused, configuration sealed
   in custom/shared/cloud folders too, persistent plaintext banner when no
   keychain. Stale SSH_AUTH_SOCK no longer kills connections.
-- Keychain prompts (2.5.0, permanent in 2.5.14): safeStorage results are
-  cached per session and remembered passphrases are one encrypted blob (v2,
-  legacy migrated, encrypted `.bak` copy, fsynced atomic writes), so each
-  secret touches the Keychain at most once per launch. A failed/corrupt
-  Keychain read never overwrites stored passphrases. Remembered passphrases
+- Keychain prompts (2.5.0, permanent in 2.5.14): on macOS secrets no longer
+  use the login Keychain at all (hybrid identity file above); only legacy
+  safeStorage blobs touch it, once, while migrating to the bound format.
+  Remembered passphrases are one encrypted blob (v2, legacy migrated,
+  encrypted `.bak` copy, fsynced atomic writes). A failed/corrupt read never
+  overwrites stored passphrases. Remembered passphrases
   survive app close, macOS logout, restart, and update; only the explicit
   forget action deletes them. Root cause of "Always Allow" not sticking:
   ad-hoc signing (no Developer ID) — its designated requirement is tied to
@@ -82,8 +92,19 @@ and extra colour themes (below).
   ad-hoc remains only for local builds. `tools/macos-stable-sign.sh`
   re-signs an already installed ad-hoc app on the owner's Mac.
 - Host key confirmation (2.4.0): first connect shows the SHA-256 fingerprint
-  and asks before trusting/saving; changed keys are refused. Agent forwarding
-  stays off by default (per-server opt-in only, as upstream).
+  and asks before trusting/saving; changed keys are refused. Trusted pins
+  live in `userData/hostkey-pins.json` on this machine only — a fingerprint
+  arriving with the configuration folder never suppresses the prompt.
+  Editing a server keeps its pin; only a host/port change with explicit
+  confirmation resets it. Agent forwarding stays off by default (per-server
+  opt-in only, as upstream).
+- Biometric app lock: `security:*` handlers exist, the lock engages before
+  any await and fails closed, and the main process refuses sensitive IPC
+  while locked. Recovery if authentication is impossible: quit, set
+  `"biometricLock": false` in `userData/settings.json`, relaunch.
+- Encrypted backup is the only transfer format: the plain ZIP
+  import/export and `config-bundle` were removed and must not return.
+  Test connection is a direct SSH+SFTP check (no bastion).
 - `test/unit/main/config-crypto.test.ts` (new): seal/open, tamper and
   wrong-place refusal, identity persistence, fail-closed stores.
 - Release checksums/signing notes: `tools/release-checksums.js`

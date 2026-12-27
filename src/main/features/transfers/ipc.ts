@@ -10,8 +10,6 @@ import { stat } from '../files/sftp'
 import { registerPaste } from './paste'
 import { TransferQueue } from './queue'
 
-const MAX_FETCH = 20
-
 type DialogProperty = NonNullable<OpenDialogOptions['properties']>[number]
 
 /** Files, folders, or both (only macOS's dialog picks both at once). */
@@ -74,29 +72,6 @@ class Transfer {
     })
     return ok ? target : null
   }
-
-  /** Files a quick action asks for ("cyberdog:download /path"): straight to the download folder. */
-  async fetch(connId: string, paths: unknown): Promise<string[]> {
-    const serverId = this.serverIdOf(connId)
-    const list = (Array.isArray(paths) ? paths : [])
-      .filter((p): p is string => typeof p === 'string' && p.startsWith('/') && !p.includes('\0'))
-      .slice(0, MAX_FETCH)
-    if (!list.length) return []
-    const dir = this.downloadsDir(connId)
-    const top = list.map(p => ({ source: p, target: path.join(dir, posix.basename(p)) }))
-    const running = this.queue.transfers.run(connId, 'download', posix.basename(list[0] ?? ''), {
-      refs: { src: { connId, serverId }, dst: { disk: true } },
-      serverIds: [serverId],
-      top,
-    })
-    const jobId = this.queue.lastJobId()
-    await running
-    // where the files really are ("Keep both" renames them)
-    const plan = (jobId && this.queue.job(jobId)?.plan) || []
-    return top
-      .map(x => plan.find(item => item.source === x.source && !item.skipped)?.target)
-      .filter((file): file is string => !!file && fs.existsSync(file))
-  }
 }
 
 export function registerTransfers(ctx: AppContext, fileConnections: FileConnections): TransferQueue {
@@ -116,7 +91,6 @@ export function registerTransfers(ctx: AppContext, fileConnections: FileConnecti
       top: locals.map(p => ({ source: p, target: posix.join(dir, path.basename(p)) })),
     })
   })
-  handle('files:fetch', (connId, paths) => transfer.fetch(connId, paths))
   // Upload button: pick files (or folders) on this computer
   handle('files:pick', async kind => {
     const r = await ctx.window.showOpenDialog({

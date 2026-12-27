@@ -209,7 +209,7 @@ describe('db:* (database panel)', () => {
 
   it('refuses a script that is not text or is too long', async () => {
     await expect(invoke('db:run', 'c1', 'pg', { sql: 'select 1' })).rejects.toThrow('invalid script')
-    await expect(invoke('db:run', 'c1', 'pg', 'x'.repeat(1e6 + 1))).rejects.toThrow('invalid script')
+    await expect(invoke('db:run', 'c1', 'pg', 'x'.repeat(1e6 + 1))).rejects.toThrow(/invalid script|too long/)
     nothingRan()
   })
 

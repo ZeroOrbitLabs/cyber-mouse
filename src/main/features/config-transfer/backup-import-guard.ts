@@ -4,7 +4,7 @@
 // difference from the current configuration is listed for confirmation
 // before anything is merged.
 import { endpoint } from './config-transfer'
-import type { Bundle, Item } from './config-bundle'
+import type { Bundle, Item } from './config-transfer'
 
 const DANGEROUS_FIELDS = [
   'fp',
@@ -40,33 +40,66 @@ const DANGEROUS_FIELDS = [
 
 const MAX_ITEMS = 5000
 const MAX_DEPTH = 8
+/** total payload nodes: bounds memory/CPU of validation and merge */
+const MAX_NODES = 200_000
+const MAX_KEYS_PER_OBJECT = 200
 
-function checkValue(value: unknown, depth: number): void {
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function checkObject(value: object, depth: number, budget: { nodes: number }): void {
+  const entries = Object.entries(value)
+  if (entries.length > MAX_KEYS_PER_OBJECT) throw new Error('Invalid backup: too many fields')
+  for (const [key, item] of entries) {
+    if (FORBIDDEN_KEYS.has(key)) throw new Error('Invalid backup: forbidden key')
+    checkValue(item, depth + 1, budget)
+  }
+}
+
+function checkValue(value: unknown, depth: number, budget: { nodes: number }): void {
+  if (++budget.nodes > MAX_NODES) throw new Error('Invalid backup: payload too large')
   if (depth > MAX_DEPTH) throw new Error('Invalid backup: nested too deeply')
   if (typeof value === 'string' && value.length > 200000) throw new Error('Invalid backup: field too long')
   if (Array.isArray(value)) {
     if (value.length > MAX_ITEMS) throw new Error('Invalid backup: too many items')
-    value.forEach(item => checkValue(item, depth + 1))
-  } else if (value && typeof value === 'object') {
-    for (const [key, item] of Object.entries(value)) {
-      if (key === '__proto__' || key === 'constructor' || key === 'prototype')
-        throw new Error('Invalid backup: forbidden key')
-      checkValue(item, depth + 1)
-    }
-  }
+    value.forEach(item => checkValue(item, depth + 1, budget))
+  } else if (value && typeof value === 'object') checkObject(value, depth, budget)
 }
 
-/** Strict shape check of a decrypted backup payload before any merge. */
-export function validateBackupPayload(payload: unknown): Record<string, unknown> {
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid backup payload')
-  checkValue(payload, 0)
-  const record = payload as Record<string, unknown>
-  for (const kind of ['groups', 'servers', 'actions', 'paths']) {
+function checkLists(record: Record<string, unknown>): void {
+  for (const kind of ['groups', 'servers', 'actions', 'paths', 'dbLogins', 'logFavorites']) {
     const list = record[kind]
     if (list === undefined) continue
     if (!Array.isArray(list) || list.some(item => !item || typeof item !== 'object' || Array.isArray(item)))
       throw new Error(`Invalid backup: ${kind} is not a list of objects`)
   }
+}
+
+function checkKeyPassphrases(value: unknown): void {
+  if (value === undefined) return
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw new Error('Invalid backup: keyPassphrases is not an object')
+  const entries = Object.entries(value as Record<string, unknown>)
+  if (entries.length > 1000) throw new Error('Invalid backup: too many key passphrases')
+  for (const [keyId, entry] of entries)
+    if (!keyId || keyId.length > 4096 || typeof entry !== 'string' || !entry || entry.length > 4096)
+      throw new Error('Invalid backup: bad key passphrase entry')
+}
+
+function checkServerFields(servers: Item[] | undefined): void {
+  for (const server of servers ?? [])
+    for (const field of ['pass', 'token', 'proxyPass', 'key', 'host', 'user', 'name'] as const)
+      if (server[field] !== undefined && typeof server[field] !== 'string')
+        throw new Error(`Invalid backup: server ${field} is not text`)
+}
+
+/** Strict shape check of a decrypted backup payload before any merge. */
+export function validateBackupPayload(payload: unknown): Record<string, unknown> {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid backup payload')
+  checkValue(payload, 0, { nodes: 0 })
+  const record = payload as Record<string, unknown>
+  checkLists(record)
+  checkKeyPassphrases(record.keyPassphrases)
+  checkServerFields(record.servers as Item[] | undefined)
   return record
 }
 
@@ -101,6 +134,12 @@ function guardServer(server: Item, current: Item[], warnings: string[]): void {
     if (warning) warnings.push(warning)
     Reflect.deleteProperty(server, field)
   }
+  warnKeyAndSecrets(server, existing, warnings)
+}
+
+function warnKeyAndSecrets(server: Item, existing: Item | undefined, warnings: string[]): void {
+  if (typeof server.key === 'string' && server.key && existing?.key !== server.key)
+    warnings.push(`${label(server)}: SSH key path from the backup (${server.key}) will be used for this server`)
   if (!existing) return
   for (const field of ['pass', 'token', 'proxyPass'] as const)
     if (typeof server[field] === 'string' && server[field])

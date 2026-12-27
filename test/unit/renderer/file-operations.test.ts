@@ -115,7 +115,7 @@ describe('delete, move, extract', () => {
     await ops.extractArchive(pane(), file('site.tgz'), false)
     expect(sent('sftp:extract')).toEqual([])
     await ops.extractArchive(pane(), file('site.tgz'), true)
-    expect(sent('sftp:extract')).toEqual([['sftp:extract', 'conn-1', '/srv/www/site.tgz', true]])
+    expect(sent('sftp:extract')).toEqual([['sftp:extract', 'conn-1', '/srv/www/site.tgz', true, false]])
   })
 
   it('names the archive after the files and compresses them where they are', async () => {

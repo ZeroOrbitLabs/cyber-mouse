@@ -28,12 +28,16 @@ async function unlock(): Promise<void> {
 }
 onMounted(async () => {
   if (!settingsStore.loaded) await settingsStore.load()
-  const storage = await api.invoke('security:storage-status').catch(() => null)
-  plaintextConfig.value = !!storage && !storage.keychain
-  if (settingsStore.settings.biometricLock && (await api.invoke('security:biometric-available'))) {
+  // Fail-closed: the lock engages synchronously from the setting, before any
+  // further await. A missing/failing security handler can never leave the
+  // app unlocked — the main process also refuses sensitive IPC while locked.
+  if (settingsStore.settings.biometricLock) {
     lockState.locked = true
     void unlock()
   }
+  const storage = await api.invoke('security:storage-status').catch(() => null)
+  // an unreadable storage status shows the plaintext warning, never hides it
+  plaintextConfig.value = !storage || !storage.keychain
 })
 </script>
 

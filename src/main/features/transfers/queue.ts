@@ -31,9 +31,14 @@ export class TransferQueue {
   ) {
     // the queue runs its jobs with the engine, which reports progress to the queue
     this.transfers = new Transfers(
-      ctx.window.sendUntyped,
+      // progress views stay inside the queue (no Transfers panel listens);
+      // only toasts reach the window
+      (channel: string, ...args: unknown[]) => {
+        if (channel === 'toast') ctx.window.sendUntyped(channel, ...args)
+      },
       path.join(ctx.app.getPath('userData'), 'transfers.json'),
       (job: Job, resuming: boolean) => this.engine.runJob(job, resuming),
+      { t: ctx.t },
     )
     this.engine = new TransferEngine(this.transfers, ref => resolve(ref))
     // a file already exists at the target: the window asks what to do (the answer can apply to the rest of the job)
@@ -64,7 +69,14 @@ export class TransferQueue {
     return new Promise(resolve => {
       if (!this.ctx.window.current) return resolve({ action: 'skip' })
       const id = crypto.randomUUID()
-      this.asks.set(id, resolve)
+      // never hang forever: no answer within 15 minutes (locked app, lost
+      // window, failed answer invoke) defaults to skipping the file
+      const timer = setTimeout(() => this.answer(id, { action: 'skip', all: false }), 15 * 60_000)
+      timer.unref?.()
+      this.asks.set(id, answer => {
+        clearTimeout(timer)
+        resolve(answer)
+      })
       const question = { id, job: job.id, direction: job.direction, ...info } as ConflictQuestion
       this.ctx.window.send('transfer:conflict', question)
     })

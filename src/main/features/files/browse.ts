@@ -8,6 +8,7 @@ import * as sftpNavigation from '../storage/sftp-navigation'
 import { folderCacheFor, invalidateFolder, invalidateParentOf } from './folder-cache'
 import * as permissions from './permissions'
 import {
+  exists,
   fileType,
   isDirectory,
   mapBounded,
@@ -69,6 +70,21 @@ async function ownership(ctx: AppContext, connId: string, file: string): Promise
   return { uid: attrs.uid, gid: attrs.gid, mode: attrs.mode & 0o7777, users }
 }
 
+/**
+ * Never overwrite at the destination, whatever the server's rename does; a
+ * broken symlink there still occupies the name. A case-only rename on a
+ * case-insensitive filesystem finds the source itself, so it is refused only
+ * when the parent listing holds an entry with exactly the new name.
+ */
+export async function renameTargetTaken(files: FileAccess, from: string, to: string): Promise<boolean> {
+  if (from === to || !(await exists(files, to))) return false
+  if (from.toLowerCase() !== to.toLowerCase()) return true
+  const parent = to.slice(0, to.lastIndexOf('/')) || '/'
+  const name = to.split('/').pop() ?? to
+  const entries = await readdir(files, parent).catch(() => null)
+  return !entries || entries.some(entry => entry.filename === name)
+}
+
 export function registerBrowsing(ctx: AppContext): void {
   const { connections, t } = ctx
   const files = (connId: string) => connections.files(connId)
@@ -85,7 +101,9 @@ export function registerBrowsing(ctx: AppContext): void {
     invalidateParentOf(files(connId), path)
   })
   handle('sftp:rename', async (connId, from, to) => {
-    await call(files(connId), 'rename', from, to)
+    if (await renameTargetTaken(files(connId), from, to))
+      throw new Error(t('err.exists', { names: to.split('/').pop() ?? to }))
+    if (from !== to) await call(files(connId), 'rename', from, to)
     for (const path of [from, to]) {
       invalidateParentOf(files(connId), path)
       invalidateFolder(files(connId), path, true)
@@ -103,19 +121,6 @@ export function registerBrowsing(ctx: AppContext): void {
       invalidateParentOf(files(connId), file)
     }
   })
-  handle('sftp:chmod', async (connId, path, value) => {
-    if (typeof value !== 'string' || !/^[0-7]{3,4}$/.test(value) || parseInt(value, 8) > 0o7777)
-      throw new Error(t('err.permissions'))
-    await call(files(connId), 'chmod', path, parseInt(value, 8))
-    invalidateParentOf(files(connId), path)
-  })
-  // 'dir', 'file' or null (nothing there): cyberdog:open in an action's output
-  handle('files:kind', (connId, path) =>
-    stat(files(connId), path).then(
-      st => (st.isDirectory() ? 'dir' : 'file'),
-      () => null,
-    ),
-  )
   handle('files:symlink', async (connId, target, link) => {
     const access = files(connId)
     if (!access.symlink) throw new Error('unsupported')

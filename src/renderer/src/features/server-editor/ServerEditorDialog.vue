@@ -63,7 +63,6 @@ async function submit(): Promise<void> {
 function cancel(): void {
   if (!saving.value) emit('close')
 }
-
 </script>
 
 <template>
@@ -124,7 +123,7 @@ function cancel(): void {
           <p class="err" role="alert">{{ error }}</p>
           <div v-if="saving" class="server-editor-busy" role="status" aria-live="polite">
             <span class="server-spinner"></span>
-            <span>{{ editorText(state.teamId ? 'saveCloud' : 'saveLocal') }}</span>
+            <span>{{ editorText('saveLocal') }}</span>
           </div>
         </div>
         <EditorSummary :validate="validate" />

@@ -5,11 +5,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { app, powerMonitor } from 'electron'
 import type { AppContext, Platform } from './core/app-context'
+import { AppLock } from './core/app-lock'
 import { audit, initAuditLog } from './core/audit-log'
 import { createConfigCodec } from './core/config-crypto'
 import { ConfigState } from './core/config-state'
 import { biometricAvailable, biometricUnlock } from './core/biometric'
 import { ConnectionRegistry } from './core/connections'
+import { HostKeyPins } from './core/hostkey-pins'
+import { setLockGate } from './core/ipc'
+import { SealedStoreRegistry } from './core/sealed-stores'
 import { KeyHelperManager, keyHelperBinaryPath } from './core/key-helper'
 import type { WorkspaceExtension } from './core/extension'
 import { translator } from './core/i18n'
@@ -20,6 +24,9 @@ import { formatFingerprint, SshConnector } from './core/ssh-connector'
 import { createLocalExtension } from './core/local-extension'
 import { WindowHost } from './core/window-host'
 import { registerCertificates } from './features/certificates/ipc'
+import { registerBackupAndSecurity } from './features/config-transfer/ipc'
+import { DbLogins } from './features/databases/logins'
+import { LogFavorites } from './features/logs/ipc'
 import { registerDatabases } from './features/databases/ipc'
 import { registerDocker } from './features/docker/ipc'
 import { registerFiles } from './features/files/ipc'
@@ -58,20 +65,48 @@ export function createContext(platform: Platform): AppContext {
   const window = new WindowHost()
   const settings = new SettingsStore(userData, platform.isMas)
   const t = translator(() => settings.current.lang)
-  // created lazily: safeStorage is not usable before the app is ready (Linux)
+  // created lazily: safeStorage is not usable before the app is ready (Linux).
+  // A null codec (no keychain yet) is never cached: the next call retries, so
+  // a transient keychain failure cannot downgrade the whole session.
   let configCodec: ReturnType<typeof createConfigCodec> | undefined
-  const localCodec = () => (configCodec ??= createConfigCodec(userData))
+  const localCodec = () => {
+    configCodec ??= createConfigCodec(userData) ?? undefined
+    return configCodec ?? null
+  }
+  const registry = new SealedStoreRegistry(userData)
+  const hostKeyPins = new HostKeyPins(userData)
+  const lock = new AppLock(
+    () => settings.current.biometricLock === true,
+    () => t('lock.touch_id_reason'),
+  )
+  setLockGate(channel => lock.assertChannelAllowed(channel))
   const config = new ConfigState({
     root: () => settings.configRoot,
     userData,
     isCustom: () => !!settings.current.configPath.trim(),
     check: () => settings.checkConfigRoot(t('config.unavailable')),
     // seal everywhere, including a custom/shared/cloud folder: plaintext
-    // secrets must never land in a synced folder. The identity lives in this
-    // machine's keychain, so a shared folder is readable only here; use the
-    // age backup to move configuration between machines.
+    // secrets must never land in a synced folder. The identity lives on this
+    // machine only, so a shared folder is readable only here; use the age
+    // backup to move configuration between machines.
     codec: () => localCodec(),
+    registry,
   })
+  const dbLogins = new DbLogins(
+    () => settings.configRoot,
+    () => t('err.keychain'),
+    {
+      codec: () => localCodec(),
+      registry,
+      isCustom: () => !!settings.current.configPath.trim(),
+    },
+  )
+  const logFavorites = new LogFavorites(
+    () => settings.configRoot,
+    () => localCodec(),
+    registry,
+    { isCustom: () => !!settings.current.configPath.trim() },
+  )
   const servers = new ServerDirectory(config, t)
   const keyHelper = createKeyHelper(platform, userData, t)
   const connections = new ConnectionRegistry(window, () => t('err.lost'))
@@ -84,6 +119,12 @@ export function createContext(platform: Platform): AppContext {
     servers,
     connections,
     t,
+    codec: () => localCodec(),
+    hostKeyPins,
+    lock,
+    dbLogins,
+    logFavorites,
+    userData,
     extension: undefined as unknown as WorkspaceExtension,
     ssh: new SshConnector({
       extension: () => ctx.extension,
@@ -94,6 +135,7 @@ export function createContext(platform: Platform): AppContext {
       agentForward: serverId => settings.forwardsAgentTo(serverId),
       keyHelper,
       gateSignatures: () => settings.current.biometricLock === true && biometricAvailable(),
+      hostKeyPins,
       strictPostQuantumKex: () => settings.current.strictPostQuantumKex === true,
       confirmHostKey: async (server, fingerprint) => {
         const { response } = await window.showMessageBox({
@@ -102,10 +144,11 @@ export function createContext(platform: Platform): AppContext {
           defaultId: 1,
           cancelId: 1,
           message: t('hostkey.title', { server: server.name }),
-          detail: t('hostkey.detail', {
-            host: `${server.user}@${server.host}:${server.port}`,
-            fingerprint: formatFingerprint(fingerprint),
-          }),
+          detail:
+            t('hostkey.detail', {
+              host: `${server.user}@${server.host}:${server.port}`,
+              fingerprint: formatFingerprint(fingerprint),
+            }) + (hostKeyPins.loadError ? `\n\n${t('hostkey.pins_unreadable')}` : ''),
         })
         audit(response === 0 ? 'hostkey.trusted' : 'hostkey.refused', {
           server: server.name,
@@ -143,6 +186,50 @@ function registerOperations(ctx: AppContext) {
   return registerLogs(ctx)
 }
 
+function loadConfigurationNow(ctx: AppContext, logFavorites: { load(): void }): void {
+  ctx.config.loadAll()
+  logFavorites.load()
+  if (ctx.config.loadError) return
+  // legacy pins migrate only from this machine's own folder; a shared
+  // folder's fingerprints prompt once instead of being trusted
+  if (!ctx.settings.current.configPath.trim()) {
+    try {
+      ctx.hostKeyPins.importLegacy(ctx.config.servers)
+    } catch (error) {
+      console.warn('Host-key pin migration failed:', (error as Error).message)
+    }
+  }
+  if (ctx.config.remappedIds.size && ctx.settings.remapServerIds(ctx.config.remappedIds)) ctx.settings.trySave()
+}
+
+/** SMB was removed in 2.5.18: unmount shares a crash of an older build left mounted. */
+function cleanupLegacySmb(ctx: AppContext): void {
+  if (process.platform !== 'darwin' || ctx.platform.isMas) return
+  execFile('mount', [], (_error, stdout) => {
+    try {
+      for (const m of stdout.matchAll(/on (\S*cyberdog-smb-\S*) \(smbfs/g)) {
+        const mountPoint = m[1] ?? ''
+        execFile('umount', [mountPoint], () => {
+          try {
+            fs.rmdirSync(mountPoint)
+          } catch {
+            // already gone or not empty
+          }
+        })
+      }
+      for (const name of fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('cyberdog-smb-'))) {
+        try {
+          fs.rmdirSync(path.join(os.tmpdir(), name))
+        } catch {
+          // still mounted; a later launch retries
+        }
+      }
+    } catch {
+      // best-effort cleanup only
+    }
+  })
+}
+
 export function registerFeatures(ctx: AppContext): Features {
   ctx.extension = createLocalExtension()
   ctx.servers.extension = ctx.extension
@@ -152,48 +239,22 @@ export function registerFeatures(ctx: AppContext): Features {
   const sync = registerSync(ctx, transfers, files.connections)
   const terminals = registerTerminals(ctx)
   const logFavorites = registerOperations(ctx)
+  registerBackupAndSecurity(ctx)
   const applySettings = () => {
     transfers.transfers.setLimit(ctx.settings.current.maxTransfers)
   }
-  const loadConfiguration = () => {
-    ctx.config.loadAll()
-    logFavorites.load()
-  }
+  const loadConfiguration = () => loadConfigurationNow(ctx, logFavorites)
   registerSettingsFeatures(ctx, { configRootChanged: loadConfiguration, applied: applySettings })
   const tunnels = registerTunnels(ctx)
   serverFeatures.setTunnelRemover(serverId => tunnels.removeServer(serverId))
+  serverFeatures.setSyncRemover(serverId => sync.removeServer(serverId))
   return {
     onReady() {
-      // SMB was removed in 2.5.18: unmount shares a crash of an older build
-      // left mounted, and remove their empty mount points. One-time cleanup.
-      if (process.platform === 'darwin' && !ctx.platform.isMas) {
-        execFile('mount', [], (_error, stdout) => {
-          try {
-            for (const m of stdout.matchAll(/on (\S*cyberdog-smb-\S*) \(smbfs/g)) {
-              const mountPoint = m[1] ?? ''
-              execFile('umount', [mountPoint], () => {
-                try {
-                  fs.rmdirSync(mountPoint)
-                } catch {
-                  // already gone or not empty
-                }
-              })
-            }
-            for (const name of fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('cyberdog-smb-'))) {
-              try {
-                fs.rmdirSync(path.join(os.tmpdir(), name))
-              } catch {
-                // still mounted; a later launch retries
-              }
-            }
-          } catch {
-            // best-effort cleanup only
-          }
-        })
-      }
+      cleanupLegacySmb(ctx)
       // watch events may have been missed while asleep
       powerMonitor.on('resume', () => sync.rescanAll())
       ctx.settings.load(ctx.app.getLocale().slice(0, 2))
+      ctx.lock.init()
       applySettings()
       applyNativeTheme(ctx.settings.current.theme)
       setInterval(() => ctx.extension.refresh().catch(() => {}), REFRESH_INTERVAL).unref()
@@ -202,8 +263,16 @@ export function registerFeatures(ctx: AppContext): Features {
     onWindowLoaded() {
       const { configPath } = ctx.settings.current
       if (configPath && !fs.existsSync(configPath)) ctx.window.send('toast', ctx.t('config.unavailable'), true, 10000)
+      if (ctx.settings.loadError)
+        ctx.window.send(
+          'toast',
+          'Settings file is corrupt and was preserved: ' + ctx.settings.loadError.message,
+          true,
+          10000,
+        )
       if (ctx.config.loadError) ctx.window.send('toast', ctx.config.loadError.message, true, 10000)
       else if (ctx.config.pathsLoadError) ctx.window.send('toast', ctx.t('config.paths_error'), true, 10000)
+      else if (logFavorites.loadError) ctx.window.send('toast', logFavorites.loadError.message, true, 10000)
     },
     onQuit() {
       sync.close()

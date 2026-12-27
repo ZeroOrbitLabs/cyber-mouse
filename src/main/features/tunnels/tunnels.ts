@@ -82,6 +82,8 @@ export const exposed = (d: TunnelDef): boolean => !LOOPBACK.includes(d.bindHost)
 export type Channel = Duplex & { close?(): void }
 export interface TcpInfo {
   destPort: number
+  /** the address the server bound for this forwarded connection */
+  destIP?: string
 }
 
 /** what the tunnels need of an ssh2 Client */
@@ -89,6 +91,7 @@ export interface TunnelClient {
   on(event: 'tcp connection', listener: (info: TcpInfo, accept: () => Channel, reject: () => void) => void): unknown
   on(event: 'close', listener: () => void): unknown
 
+  negotiatedKex?: string
   forwardOut(srcIP: string, srcPort: number, dstIP: string, dstPort: number, cb: Callback<Channel>): unknown
   forwardIn(host: string, port: number, cb: Callback<number>): unknown
   unforwardIn(host: string, port: number, cb: () => void): unknown
@@ -98,6 +101,8 @@ type Callback<T> = (error: Error | undefined, value: T) => void
 
 export interface TunnelDeps {
   connect(serverId: string): Promise<TunnelClient>
+  /** may this live session be reused for a new tunnel (strict-PQ kex check)? */
+  reuseAllowed?(client: TunnelClient): boolean
   /** informs the window */
   send?(channel: 'tunnels:state', status: TunnelStatus): void
   listen?: (onConnection: (sock: Socket) => void) => Server
@@ -122,6 +127,8 @@ interface Running {
   state: TunnelStatus['state']
   error: string | null
   conns: Set<Bridge>
+  /** local sockets still handshaking/opening, counted against the connection cap */
+  pending: number
   server: Server | null
   boundPort: number | null
   link: Link | null
@@ -129,6 +136,9 @@ interface Running {
 }
 
 const LIVE: TunnelStatus['state'][] = ['starting', 'active']
+/** one tunnel must not accumulate unbounded local sockets/channels */
+export const MAX_TUNNEL_CONNECTIONS = 256
+const FORWARD_TIMEOUT_MS = 30000
 
 const snapshot = (r: Running): TunnelStatus => ({
   ...{ id: r.def.id, serverId: r.def.serverId, state: r.state, error: r.error || null },
@@ -138,6 +148,27 @@ const snapshot = (r: Running): TunnelStatus => ({
 function closeBridge({ a, b }: Bridge): void {
   quietly(() => a.destroy())
   quietly(() => b.destroy())
+}
+
+/** A remote connection must arrive on the bind address its tunnel asked for, not
+ * merely the same port on another interface the server also forwards. */
+const normalizeHost = (host: string): string => host.replace(/^\[|\]$/g, '').toLowerCase()
+const isLoopback = (host: string): boolean => host === 'localhost' || host === '127.0.0.1' || host === '::1'
+
+export function bindMatches(bindHost: string, destIP: string | undefined): boolean {
+  return bindScore(bindHost, destIP) > 0
+}
+
+/** How specifically a bind address matches a forwarded connection: exact beats
+ * loopback equivalence beats wildcard, so same-port tunnels route correctly. */
+export function bindScore(bindHost: string, destIP: string | undefined): number {
+  if (!destIP) return 0
+  const bind = normalizeHost(bindHost)
+  const dest = normalizeHost(destIP)
+  if (bind === dest) return 3
+  if (isLoopback(bind) && isLoopback(dest)) return 2
+  if (bind === '0.0.0.0' || bind === '::' || bind === '*') return 1
+  return 0
 }
 
 /** -R: the server listens and sends each connection back */
@@ -170,7 +201,9 @@ export class Tunnels {
 
   private link(serverId: string): Link {
     const known = this.links.get(serverId)
-    if (known) return known
+    if (known && (!known.client || !this.deps.reuseAllowed || this.deps.reuseAllowed(known.client))) return known
+    // a live session that no longer satisfies the reuse rule (classical kex under
+    // strict PQ) keeps serving its own tunnels; new tunnels get a fresh link
     const l: Link = { client: null, users: new Set(), ready: Promise.resolve(null as unknown as TunnelClient) }
     l.ready = Promise.resolve()
       .then(() => this.deps.connect(serverId))
@@ -186,6 +219,12 @@ export class Tunnels {
   }
 
   private linked(serverId: string, l: Link, client: TunnelClient): TunnelClient {
+    // every tunnel that wanted this link was stopped while it connected:
+    // an authenticated session nobody owns must not be left behind
+    if (this.links.get(serverId) !== l || l.users.size === 0) {
+      quietly(() => client.end())
+      throw new Error('tunnel.cancelled')
+    }
     l.client = client
     client.on('tcp connection', (info, accept, reject) => this.incoming(l, info, { accept, reject }))
     client.on('close', () => {
@@ -210,10 +249,13 @@ export class Tunnels {
 
   /** remote tunnel: the server accepted a connection on the forwarded port */
   private incoming(l: Link, info: TcpInfo, { accept, reject }: { accept: () => Channel; reject: () => void }): void {
-    const r = [...this.running.values()].find(
-      x => x.link === l && x.def.type === 'remote' && x.state === 'active' && x.boundPort === info.destPort,
-    )
-    if (!r) return reject()
+    const candidates = [...this.running.values()]
+      .filter(x => x.link === l && x.def.type === 'remote' && x.state === 'active' && x.boundPort === info.destPort)
+      .map(x => ({ x, score: bindScore(x.def.bindHost, info.destIP) }))
+      .filter(({ score }) => score > 0)
+      .sort((a, b) => b.score - a.score)
+    const r = candidates[0]?.x
+    if (!r || r.conns.size >= MAX_TUNNEL_CONNECTIONS) return reject()
     const ch = accept()
     const sock = this.deps.dial(r.def.destPort ?? 0, r.def.destHost ?? '')
     this.track(r, sock, ch)
@@ -248,20 +290,55 @@ export class Tunnels {
       const client = r.link?.client
       if (!client) return ko(new Error('tunnel.connection_lost'))
       const from = sock.remoteAddress || '127.0.0.1'
-      client.forwardOut(from, sock.remotePort || 0, target.host, target.port, (e, ch) => (e ? ko(e) : ok(ch)))
+      let settled = false
+      const timer = setTimeout(() => {
+        if (settled) return
+        settled = true
+        ko(new Error('tunnel.connection_lost'))
+      }, FORWARD_TIMEOUT_MS)
+      timer.unref?.()
+      client.forwardOut(from, sock.remotePort || 0, target.host, target.port, (e, ch) => {
+        if (settled) {
+          if (!e) quietly(() => ch.destroy())
+          return
+        }
+        settled = true
+        clearTimeout(timer)
+        if (e) ko(e)
+        else ok(ch)
+      })
     })
   }
 
   /** a connection to a local (-L) or SOCKS (-D) port */
   private accept(r: Running, sock: Socket): void {
+    if (r.conns.size + r.pending >= MAX_TUNNEL_CONNECTIONS) {
+      sock.destroy()
+      return
+    }
+    r.pending++
+    let counted = true
+    const settled = (): void => {
+      if (!counted) return
+      counted = false
+      r.pending = Math.max(0, r.pending - 1)
+    }
+    sock.once('close', settled)
+    const established = (): void => {
+      sock.removeListener('close', settled)
+      settled()
+    }
     if (r.def.type !== 'local') {
-      socks5(sock, (h, p) => this.forward(r, { host: h, port: p }, sock).then(ch => (this.track(r, sock, ch), ch)))
+      socks5(sock, (h, p) =>
+        this.forward(r, { host: h, port: p }, sock).then(ch => (this.track(r, sock, ch), established(), ch)),
+      )
       return
     }
     sock.pause()
     this.forward(r, { host: r.def.destHost ?? '', port: r.def.destPort ?? 0 }, sock).then(
       ch => {
         this.track(r, sock, ch)
+        established()
         sock.pipe(ch).pipe(sock)
         sock.resume()
       },
@@ -272,6 +349,21 @@ export class Tunnels {
     )
   }
 
+  /** The shared link for this tunnel, re-checked once connected: a link that was
+   * still handshaking when strict PQ was switched on may turn out classical. */
+  private async acquireLink(r: Running): Promise<TunnelClient> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const l = this.link(r.def.serverId)
+      l.users.add(r.def.id)
+      r.link = l
+      const client = await l.ready
+      if (!this.deps.reuseAllowed || this.deps.reuseAllowed(client)) return client
+      this.release(r)
+      if (!this.current(r)) throw new Error('tunnel.cancelled')
+    }
+    throw new Error('tunnel.connection_lost')
+  }
+
   private async listenLocal(r: Running): Promise<number> {
     const server = this.deps.listen(sock => this.accept(r, sock))
     r.server = server
@@ -280,6 +372,11 @@ export class Tunnels {
       server.listen(r.def.bindPort, r.def.bindHost, ok)
     })
     server.on('error', () => {})
+    if (!this.current(r)) {
+      quietly(() => server.close())
+      if (r.server === server) r.server = null
+      throw new Error('tunnel.cancelled')
+    }
     return (server.address() as AddressInfo).port
   }
 
@@ -311,6 +408,7 @@ export class Tunnels {
       state: 'starting',
       error: null,
       conns: new Set(),
+      pending: 0,
       server: null,
       boundPort: null,
       link: null,
@@ -318,10 +416,7 @@ export class Tunnels {
     this.running.set(def.id, r)
     this.notify(r)
     try {
-      const l = this.link(def.serverId)
-      l.users.add(def.id)
-      r.link = l
-      const client = await l.ready
+      const client = await this.acquireLink(r)
       if (!this.current(r) || r.state !== 'starting') throw new Error('tunnel.cancelled')
       r.boundPort = def.type === 'remote' ? await forwardIn(client, def) : await this.listenLocal(r)
       if (!this.current(r)) {
@@ -334,6 +429,7 @@ export class Tunnels {
       return snapshot(r)
     } catch (e) {
       if (this.current(r)) this.teardown(r, 'error', messageOf(e))
+      else this.release(r)
       throw e
     }
   }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Language, theme, the folder of the configuration (not in the Mac App Store edition) and the notifications of the
+// Language, theme, the folder of the configuration and the notifications of the
 // long tasks.
 import { onMounted, ref } from 'vue'
 import { LANGS, t } from '../../../i18n'
@@ -19,8 +19,6 @@ async function browse(): Promise<void> {
   const dir = await api.invoke('settings:pick-config')
   if (dir) draft.value.configPath = dir
 }
-/** the Mac App Store edition keeps its configuration in its container */
-const configPathShown = !__MAS__
 
 const backupPassphrase = ref('')
 const backupBusy = ref(false)
@@ -111,7 +109,7 @@ async function importBackup(): Promise<void> {
       </select>
     </IconField>
   </SettingField>
-  <SettingField v-if="configPathShown" :title="t('settings.config_path')" :help="t('settings.config_help')">
+  <SettingField :title="t('settings.config_path')" :help="t('settings.config_help')">
     <IconField icon="folder">
       <input v-model="draft.configPath" type="text" :placeholder="t('settings.config_path_ph')" spellcheck="false" />
       <template #trailing>

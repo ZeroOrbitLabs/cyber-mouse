@@ -25,12 +25,9 @@ const index = ref(0)
 const key = historyKey(props.dock, props.pane)
 const history = ref(historyOf(key))
 
-
 const items = computed<PaletteItem[]>(() =>
   matching(
-    [
-      ...history.value.map(command => ({ key: 'h:' + command, kind: 'history' as const, label: '', text: command })),
-    ],
+    [...history.value.map(command => ({ key: 'h:' + command, kind: 'history' as const, label: '', text: command }))],
     query.value,
   ),
 )

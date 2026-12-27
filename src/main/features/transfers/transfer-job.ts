@@ -10,11 +10,15 @@ export interface PlanItem {
   directory?: boolean
   size?: number
   mtime?: number
+  /** source permission bits, applied at the target without setuid/setgid */
+  mode?: number
   op?: 'delete'
   /** synchronization: the date is carried over and the result remembered */
   sync?: boolean
   after?: { size: number; mtime: number }
   started?: boolean
+  /** this job created the target folder: its mode is applied when the job completes, even after a resume */
+  created?: boolean
   done?: boolean
   skipped?: boolean
 }
@@ -52,6 +56,8 @@ export interface Job {
   /** the answer that applies to every conflict of the job */
   policy?: ConflictAction
   error?: string
+  /** non-fatal problem worth showing (e.g. a mode that could not be preserved) */
+  warning?: string
   asking?: boolean
   firstStart?: number
   finished?: number

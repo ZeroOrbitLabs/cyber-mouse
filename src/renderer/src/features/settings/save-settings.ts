@@ -18,11 +18,7 @@ export function reloadWithConfiguration(reload: () => Promise<void>): void {
 }
 
 async function reloadConfiguration(): Promise<void> {
-  await Promise.all([
-    useServers().load(),
-    useSavedPaths().load(),
-    ...configurationReloads.map(reload => reload()),
-  ])
+  await Promise.all([useServers().load(), useSavedPaths().load(), ...configurationReloads.map(reload => reload())])
 }
 
 type SettingsPatch = ReturnType<typeof patchOf>

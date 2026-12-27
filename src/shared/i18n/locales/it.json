@@ -1617,6 +1617,13 @@
   "hostkey.detail": "Prima connessione a {host}.\n\nImpronta della chiave host:\n{fingerprint}\n\nConfrontala con quella del provider. Fidati solo se corrisponde.",
   "hostkey.trust": "Fidati e connettiti",
   "hostkey.refused": "Connessione annullata: la chiave host non è stata accettata.",
+  "hostkey.pins_unreadable": "Avviso: le impronte delle chiavi host salvate su questa macchina non sono state lette, quindi questa richiesta non prova che la chiave sia invariata. Verifica l'impronta in modo indipendente prima di fidarti.",
+  "hostkey.pin_reset": "Reimposta impronta fidata",
+  "hostkey.pin_reset_title": "Reimpostare la chiave host fidata per {server}?",
+  "hostkey.pin_reset_detail": "L'indirizzo è cambiato da {from} a {to}. L'impronta fidata del vecchio indirizzo sarà dimenticata e la prossima connessione chiederà di verificare quella del nuovo server. Annulla per mantenere indirizzo e fiducia attuali.",
+  "hostkey.forget": "Dimentica impronta fidata",
+  "hostkey.forget_title": "Dimenticare la chiave host fidata per {server}?",
+  "hostkey.forget_detail": "L'impronta fidata per {host} sarà rimossa. La prossima connessione chiederà di verificarla di nuovo. Fallo solo se hai verificato l'identità del server in modo indipendente.",
   "backup.generate": "Generate",
   "backup.copy": "Copy passphrase",
   "backup.copied": "Passphrase copied. Save it somewhere safe.",
@@ -1636,5 +1643,7 @@
   "keys.passphrase_not_remembered": "Passphrase accettata per questa sessione, ma non è stato possibile salvarla in modo permanente. Verrà richiesta di nuovo dopo il riavvio.",
   "settings.strict_pq_kex": "Strict post-quantum key exchange",
   "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
-  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256.",
+  "drag.links_skipped": "{count} symbolic link(s) were not dragged.",
+  "transfer.mode_not_preserved": "Mode could not be preserved for {target}"
 }

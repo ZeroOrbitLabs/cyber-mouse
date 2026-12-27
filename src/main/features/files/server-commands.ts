@@ -60,7 +60,7 @@ export function registerServerCommands(ctx: AppContext): void {
     if (files) invalidateFolder(files, dir, true)
   }
   handle('search:find', (connId, base, query, scope) => search(connections.shell(connId).client, base, query, scope))
-  handle('sftp:extract', async (connId, file, toFolder) => {
+  handle('sftp:extract', async (connId, file, toFolder, overwrite) => {
     const { client } = connections.shell(connId)
     const name = posix.basename(file)
     const kind = archive.kind(name)
@@ -69,10 +69,14 @@ export function registerServerCommands(ctx: AppContext): void {
     const target = toFolder && !kind.single ? posix.join(dir, archive.folderName(name)) : dir
     try {
       const result = await exec(client, 'sh -s', {
-        input: archive.command(name, file, target, quote) ?? undefined,
+        input: archive.command(name, file, target, quote, { overwrite: overwrite === true }) ?? undefined,
         timeout: ARCHIVE_TIMEOUT,
       })
       failOnMissingTool(result)
+      if (result.code === 17 && /EXISTS/.test(result.out))
+        throw new Error(
+          t('err.archive_exists', { name: kind.single ? archive.folderName(name) : posix.basename(target) }),
+        )
       failOnError(result)
     } finally {
       dropListings(connId, dir)

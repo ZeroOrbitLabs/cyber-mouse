@@ -18,8 +18,9 @@ const { applyFuses } = require('./fuses')
 
 // Build the Rust key helper for this slice's architecture and place it in
 // Contents/Resources/key-helper. Universal builds merge the two Mach-O
-// slices with lipo. If cargo is unavailable the app simply falls back to
-// direct ssh2 key handling, so a missing toolchain never breaks a release.
+// slices with lipo. The helper is the key-isolation boundary, so a build
+// failure is fatal: never ship an app that silently falls back to direct
+// ssh2 key handling in Electron.
 function buildKeyHelper(ctx) {
   const crate = path.join(__dirname, '..', 'native', 'key-helper')
   const resources = path.join(ctx.appOutDir, `${ctx.packager.appInfo.productFilename}.app`, 'Contents', 'Resources')
@@ -30,18 +31,18 @@ function buildKeyHelper(ctx) {
     : ['aarch64-apple-darwin', 'x86_64-apple-darwin']
   const built = []
   for (const target of targets) {
+    // rustup may be absent when the target is preinstalled; cargo below is
+    // the fatal check either way.
     try {
       execFileSync('rustup', ['target', 'add', target], { stdio: 'inherit' })
     } catch {
       // target may already be installed, or rustup may be absent
     }
-    try {
-      execFileSync('cargo', ['build', '--release', '--target', target], { cwd: crate, stdio: 'inherit' })
-    } catch (error) {
-      console.warn('key-helper: cargo build failed, shipping without it:', error.message)
-      return
-    }
-    built.push(path.join(crate, 'target', target, 'release', 'cyber-mouse-key-helper'))
+    execFileSync('cargo', ['build', '--release', '--target', target], { cwd: crate, stdio: 'inherit' })
+    const binary = path.join(crate, 'target', target, 'release', 'cyber-mouse-key-helper')
+    if (!fs.existsSync(binary) || fs.statSync(binary).size === 0)
+      throw new Error(`key-helper: cargo produced no binary for ${target}`)
+    built.push(binary)
   }
   fs.mkdirSync(resources, { recursive: true })
   if (built.length === 1) fs.copyFileSync(built[0], destination)
@@ -75,6 +76,22 @@ function buildAuthHelper(ctx) {
   fs.chmodSync(destination, 0o755)
 }
 
+// The packaged universal app must carry both helpers as fat binaries with
+// both architectures; a single-arch or missing helper breaks the other
+// architecture's key isolation / unlock at run time.
+function verifyHelpers(ctx) {
+  const resources = path.join(ctx.appOutDir, `${ctx.packager.appInfo.productFilename}.app`, 'Contents', 'Resources')
+  for (const name of ['key-helper', 'auth-helper']) {
+    const binary = path.join(resources, name)
+    if (!fs.existsSync(binary) || fs.statSync(binary).size === 0)
+      throw new Error(`${name}: missing from the packaged app (${binary})`)
+    fs.accessSync(binary, fs.constants.X_OK)
+    const archs = execFileSync('lipo', ['-archs', binary], { encoding: 'utf8' }).trim().split(/\s+/)
+    for (const arch of ['arm64', 'x86_64'])
+      if (!archs.includes(arch)) throw new Error(`${name}: packaged binary lacks ${arch} (has: ${archs.join(' ')})`)
+  }
+}
+
 exports.default = async ctx => {
   // fuses first (every platform, every universal slice): flipping changes the
   // binary, so it must happen before signing
@@ -82,8 +99,10 @@ exports.default = async ctx => {
   if (ctx.electronPlatformName !== 'darwin') return
   buildKeyHelper(ctx)
   buildAuthHelper(ctx)
-  // Release builds pass a real Developer ID identity (dist:mac:signed): electron-builder signs and notarizes them.
-  if (ctx.packager.platformSpecificBuildOptions?.identity) return
+  // No Developer ID / notarization path: the app is self-signed below.
+  if (ctx.packager.platformSpecificBuildOptions?.identity)
+    throw new Error('mac.identity must stay null: Cyber Mouse is self-signed, without a Developer ID')
+  if (!ctx.appOutDir.endsWith('-temp')) verifyHelpers(ctx)
   // Universal builds pack x64/arm64 into *-temp dirs, merge them, then call
   // afterPack again for the merged app. Signing a slice creates a per-arch
   // _CodeSignature/CodeResources that @electron/universal rejects at merge

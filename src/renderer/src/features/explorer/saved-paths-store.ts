@@ -1,4 +1,4 @@
-// Folders saved for quick access; one without a server applies to every server. Shared ones follow their team.
+// Folders saved for quick access; one without a server applies to every server.
 import type { SavedPath } from '@shared/servers/types'
 import { defineStore } from 'pinia'
 import { shallowRef } from 'vue'
@@ -19,11 +19,6 @@ export const useSavedPaths = defineStore('saved-paths', () => {
   async function load(): Promise<void> {
     paths.value = await api.invoke('paths:list')
   }
-
-  api.on('shared:changed', assets => {
-    const shared = assets as { paths?: SavedPath[] }
-    if (shared.paths) paths.value = shared.paths
-  })
 
   /** the folders of this server, and those of every server */
   function pathsFor(server: ServerOfPath): { here: SavedPath[]; all: SavedPath[] } {

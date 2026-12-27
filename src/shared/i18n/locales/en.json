@@ -896,7 +896,7 @@
   "err.host_user_required": "IP / host and login are required.",
   "err.no_export": "No server to export.",
   "err.keychain": "Keychain encryption is unavailable.",
-  "err.hostkey": "The host key has changed. If this is expected, open “Edit” then “Save” to accept it.",
+  "err.hostkey": "The host key has changed. The connection was refused. Verify the server identity independently before trusting the new key.",
   "dlg.replace": "Replace",
   "dlg.exists": "Items already exist",
   "dlg.download_into": "Download into…",
@@ -1626,6 +1626,7 @@
   "hostkey.detail": "First connection to {host}.\n\nHost key fingerprint:\n{fingerprint}\n\nCompare it with the fingerprint shown by your server provider or `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server. Trust it only if it matches.",
   "hostkey.trust": "Trust and connect",
   "hostkey.refused": "Connection cancelled: the host key was not trusted.",
+  "hostkey.pins_unreadable": "Warning: the saved host-key fingerprints on this machine could not be read, so this prompt does not prove the key is unchanged. Verify the fingerprint independently before trusting it.",
   "lock.unlocking": "Unlocking…",
   "lock.failed": "Unlock failed. Try again.",
   "btn.quit": "Quit",
@@ -1636,5 +1637,13 @@
   "keys.passphrase_not_remembered": "Passphrase accepted for this session, but it could not be saved permanently. It will be asked again after restart.",
   "settings.strict_pq_kex": "Strict post-quantum key exchange",
   "settings.strict_pq_kex_help": "Only mlkem768x25519-sha256. Connections to servers without it fail instead of falling back to classical key exchange.",
-  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256."
+  "err.strict_pq_kex": "Strict post-quantum key exchange is on, but this server does not support mlkem768x25519-sha256.",
+  "hostkey.pin_reset": "Reset trusted fingerprint",
+  "hostkey.pin_reset_title": "Reset the trusted host key for {server}?",
+  "hostkey.pin_reset_detail": "The address changed from {from} to {to}. The trusted host-key fingerprint for the old address will be forgotten, and the next connection will ask you to verify the new server's fingerprint. Cancel to keep the current address and trust.",
+  "hostkey.forget": "Forget trusted fingerprint",
+  "hostkey.forget_title": "Forget the trusted host key for {server}?",
+  "hostkey.forget_detail": "The trusted fingerprint for {host} will be removed. The next connection will ask you to verify the server's fingerprint again. Only do this if you verified the server identity independently.",
+  "drag.links_skipped": "{count} symbolic link(s) were not dragged.",
+  "transfer.mode_not_preserved": "Mode could not be preserved for {target}"
 }

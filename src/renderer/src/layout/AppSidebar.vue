@@ -4,9 +4,8 @@ import { nextTick, ref } from 'vue'
 import iconUrl from '../assets/icon.svg'
 import { LANGS, t, useI18n } from '../i18n'
 import AppIcon from '../ui/AppIcon.vue'
-import { openMenuAt, type MenuEntry } from '../ui/menu/menu'
+import { openMenuAt } from '../ui/menu/menu'
 import { loadSize, saveSize, setSizeVariable, startResize } from '../ui/resize'
-import { useClientImport } from '../features/client-import/client-import'
 import { groupForm } from '../features/servers/server-actions'
 import { serverHooks } from '../features/servers/server-hooks'
 import ServerList from '../features/servers/ServerList.vue'
@@ -19,7 +18,6 @@ import { sidebarTools } from './sidebar-tools'
 
 const servers = useServers()
 const settings = useSettings()
-const clientImport = useClientImport()
 const { lang } = useI18n()
 const sidebar = ref<HTMLElement>()
 const searchInput = ref<HTMLInputElement>()
@@ -31,13 +29,6 @@ async function toggleSearch(open = !servers.searching): Promise<void> {
   if (!open) servers.query = ''
   await nextTick()
   if (open) searchInput.value?.focus()
-}
-
-function importMenu(event: MouseEvent): void {
-  const items: MenuEntry[] = [
-    ...clientImport.menuItems(),
-  ]
-  openMenuAt(event.currentTarget as Element, items)
 }
 
 function themeMenu(event: MouseEvent): void {
@@ -94,7 +85,6 @@ function resize(event: MouseEvent): void {
         </button>
         <button class="ib" :title="t('grp.new')" @click="groupForm()"><AppIcon name="folder-plus" /></button>
         <button class="ib" :title="t('btn.sort')" @click="servers.sortByName()"><AppIcon name="sort" /></button>
-        <button class="ib" :title="t('btn.import')" @click="importMenu"><AppIcon name="download" /></button>
         <button class="ib accent" :title="t('btn.add')" @click="serverHooks.edit(null)"><AppIcon name="plus" /></button>
       </div>
     </div>
