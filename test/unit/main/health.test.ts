@@ -18,7 +18,14 @@ it('server health', async () => {
   w('loadavg', '0.52 0.40 0.30 1/200 999\n')
   w('cpuinfo', 'processor : 0\nprocessor : 1\n')
   w('meminfo', 'MemTotal: 2000000 kB\nMemFree: 100 kB\nMemAvailable: 500000 kB\nSwapTotal: 1000 kB\nSwapFree: 400 kB\n')
-  setTimeout(() => w('stat', 'cpu  75 0 75 950 0 0 0 0 0 0\n'), 200)
+  const flip = setInterval(() => {
+    try {
+      w('stat', 'cpu  75 0 75 950 0 0 0 0 0 0\n')
+    } catch {
+      clearInterval(flip)
+    }
+  }, 50)
+  setTimeout(() => clearInterval(flip), 3000)
 
   const run = () =>
     new Promise(res => {
