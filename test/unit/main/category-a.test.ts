@@ -28,6 +28,11 @@ vi.mock('electron', () => ({
   systemPreferences: { canPromptTouchID: () => false },
 }))
 
+vi.mock('../../../src/main/core/biometric', () => ({
+  deviceOwnerUnlock: async () => true,
+  biometricAvailable: () => false,
+}))
+
 const { trustSender } = await import('../../../src/main/core/ipc')
 trustSender(1)
 const invoke = async (channel: string, ...args: unknown[]): Promise<unknown> => {

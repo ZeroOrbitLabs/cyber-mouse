@@ -19,6 +19,8 @@ vi.mock('electron', () => ({
   },
 }))
 
+const { initSecrets } = await import('../../../src/main/core/secrets')
+initSecrets(fs.mkdtempSync(path.join(os.tmpdir(), 'cyber-mouse-secrets-')), 'linux')
 const { createConfigCodec, isSealed } = await import('../../../src/main/core/config-crypto')
 const { ItemFolder, JsonFile } = await import('../../../src/main/core/json-store')
 

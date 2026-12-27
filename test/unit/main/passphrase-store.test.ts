@@ -14,6 +14,8 @@ vi.mock('electron', () => ({
   },
 }))
 
+const { initSecrets } = await import('../../../src/main/core/secrets')
+initSecrets(fs.mkdtempSync(path.join(os.tmpdir(), 'cyber-mouse-secrets-')), 'linux')
 const { createPassphraseStore } = await import('../../../src/main/features/keys/passphrase-store')
 
 it('passphrase store', () => {
