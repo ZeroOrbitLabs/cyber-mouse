@@ -3,7 +3,7 @@ import assert from 'node:assert'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import * as typed1 from '../../../src/main/features/health/health'
 
 // loose data on purpose: the modules are called untyped
@@ -13,22 +13,34 @@ it('server health', async () => {
   // faux /proc : le CPU passe de (busy=100, idle=900) à (busy=150, idle=950) pendant le sleep => 50 %
   const proc = fs.mkdtempSync(path.join(os.tmpdir(), 'proc-'))
   const w = (f, s) => fs.writeFileSync(path.join(proc, f), s)
-  w('stat', 'cpu  50 0 50 900 0 0 0 0 0 0\n')
+  // stat is a FIFO fed twice: first read busy=100/idle=900, second busy=150/idle=950
+  execFileSync('mkfifo', [path.join(proc, 'stat')])
   w('uptime', '93784.55 1234.00\n')
   w('loadavg', '0.52 0.40 0.30 1/200 999\n')
   w('cpuinfo', 'processor : 0\nprocessor : 1\n')
   w('meminfo', 'MemTotal: 2000000 kB\nMemFree: 100 kB\nMemAvailable: 500000 kB\nSwapTotal: 1000 kB\nSwapFree: 400 kB\n')
-  const flip = setInterval(() => {
-    try {
-      w('stat', 'cpu  75 0 75 950 0 0 0 0 0 0\n')
-    } catch {
-      clearInterval(flip)
-    }
-  }, 50)
-  setTimeout(() => clearInterval(flip), 3000)
+  const feed = () => {
+    const first = spawn('sh', [
+      '-c',
+      `printf 'cpu  50 0 50 900 0 0 0 0 0 0
+' > "$1"`,
+      'sh',
+      path.join(proc, 'stat'),
+    ])
+    first.on('close', () =>
+      spawn('sh', [
+        '-c',
+        `printf 'cpu  75 0 75 950 0 0 0 0 0 0
+' > "$1"`,
+        'sh',
+        path.join(proc, 'stat'),
+      ]),
+    )
+  }
 
   const run = () =>
     new Promise(res => {
+      feed()
       const p = spawn('sh', ['-s'], { env: { ...process.env, PROC: proc } })
       let o = ''
       p.stdout.on('data', d => (o += d))
