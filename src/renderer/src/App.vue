@@ -14,6 +14,7 @@ import { useSettings } from './features/settings/settings-store'
 import { useTabs } from './features/tabs/tabs-store'
 import WorkspaceTabs from './features/tabs/WorkspaceTabs.vue'
 import { createAppLock } from './features/security/app-lock'
+import { finishStartupAfterUnlock } from './startup'
 
 const tabs = useTabs()
 const settingsStore = useSettings()
@@ -24,7 +25,9 @@ const lockState = lock.state
 const plaintextConfig = ref(false)
 
 async function unlock(): Promise<void> {
-  await lock.attempt()
+  // startup deferred the server/saved-path lists while locked (the main
+  // process refuses them); load them now that unlock succeeded
+  if (await lock.attempt()) await finishStartupAfterUnlock()
 }
 onMounted(async () => {
   if (!settingsStore.loaded) await settingsStore.load()

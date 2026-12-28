@@ -2,6 +2,10 @@
 
 All notable changes to Cyber Mouse (this fork) are documented here.
 
+## 2.5.22 — 2026-12-28
+
+- **Fixed: servers load after biometric unlock.** Startup no longer requests the server/saved-path lists while the app is locked (the main process refuses them, which left an empty sidebar after a successful unlock); the lists and session restore now load once unlock succeeds, and a load failure is shown instead of a silent empty list. Existing servers, keys and remembered passphrases are untouched.
+
 ## 2.5.21 — 2026-12-27
 
 - **Fixed: encrypted age backup and Test connection work again.** Their IPC handlers were lost in an earlier removal; both are restored with closed guards (passphrase and scrypt/age parameter validation, payload caps, full validation before any write, atomic writes, imported trust/routing stripped). Test connection is a direct SSH+SFTP check with real cancellation, no bastion.
